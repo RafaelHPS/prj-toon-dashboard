@@ -1,0 +1,42 @@
+name: Ingest matches
+
+on:
+  schedule:
+    # Every 6 hours (UTC). GitHub pauses scheduled workflows after 60 days without repo activity.
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      max_matches_per_player:
+        description: 'Max matches listed per player (use a higher value for the first backfill)'
+        required: false
+        default: '100'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Run ingestion worker
+        run: npm run start -w @toon/ingest
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          MAX_MATCHES_PER_PLAYER: ${{ inputs.max_matches_per_player || '100' }}
+          BACKFILL_DAYS: ${{ vars.BACKFILL_DAYS || '30' }}

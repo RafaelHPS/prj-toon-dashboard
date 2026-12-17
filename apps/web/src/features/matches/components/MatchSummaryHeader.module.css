@@ -1,0 +1,57 @@
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-10);
+  padding: var(--space-6);
+}
+
+.title {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  font: var(--text-display-lg);
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.teamKills {
+  text-align: center;
+}
+
+.kills {
+  margin-top: 2px;
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+}
+
+.versus {
+  font-size: 20px;
+}
+
+.tiles {
+  display: grid;
+  flex: 1 1 260px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tile {
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.tileValue {
+  margin-top: var(--space-1);
+  font-weight: 600;
+}

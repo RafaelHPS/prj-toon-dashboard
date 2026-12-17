@@ -1,0 +1,13 @@
+.track {
+  display: inline-block;
+  flex: none;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+}

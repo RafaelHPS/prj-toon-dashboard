@@ -1,0 +1,10 @@
+.message,
+.error {
+  padding: var(--space-5);
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-loss-text);
+}

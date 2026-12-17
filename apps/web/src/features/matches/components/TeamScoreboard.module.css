@@ -1,0 +1,71 @@
+.card {
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.summary {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.medium {
+  font-weight: 500;
+}
+
+.caption {
+  font: var(--text-caption);
+}
+
+.friendRow td {
+  background: var(--color-friend-tint);
+}
+
+.friendName {
+  color: var(--color-gold-strong);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-friend-tag);
+  color: var(--color-gold-strong);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.damageTrack {
+  display: inline-block;
+  width: 120px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-3);
+}
+
+.damageTrack span {
+  display: block;
+  height: 100%;
+}

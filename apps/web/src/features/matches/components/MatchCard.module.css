@@ -1,0 +1,52 @@
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 148px;
+}
+
+.queue {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.caption {
+  font: var(--text-caption);
+}
+
+.friends {
+  display: flex;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.friendName {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kda {
+  color: var(--color-text);
+}
+
+.action {
+  margin-left: auto;
+}

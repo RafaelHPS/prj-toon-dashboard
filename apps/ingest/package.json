@@ -1,0 +1,23 @@
+{
+  "name": "@toon/ingest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Scheduled worker: fetches the group's matches from the Riot API and upserts them into Supabase",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "players:add": "tsx --env-file-if-exists=.env src/scripts/add-player.script.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "pino-pretty": "^13.2.0",
+    "tsx": "^4.23.15"
+  }
+}

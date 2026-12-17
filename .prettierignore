@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+package-lock.json
+playwright-report
+test-results
+packages/shared/src/database.types.ts
+**/__fixtures__/**
+boas-praticas-frontend-backend.md

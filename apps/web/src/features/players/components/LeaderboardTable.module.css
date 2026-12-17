@@ -1,0 +1,25 @@
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.position {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.firstPlace {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-gold);
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.caption {
+  font: var(--text-caption);
+}

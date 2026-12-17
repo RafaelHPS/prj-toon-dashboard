@@ -1,0 +1,53 @@
+.card {
+  display: flex;
+  flex: 1 1 340px;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--space-5);
+}
+
+.note {
+  margin-top: calc(var(--space-2) * -1);
+  font-size: 12px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.position {
+  width: 20px;
+  font-weight: 700;
+  color: var(--color-gold);
+}
+
+.pair {
+  flex: 1;
+  font-weight: 600;
+}
+
+.winRate {
+  font-weight: 700;
+  color: var(--color-win-text);
+}
+
+.lossRate {
+  font-weight: 700;
+  color: var(--color-loss-text);
+}
+
+.secondTitle {
+  margin-top: var(--space-2);
+}

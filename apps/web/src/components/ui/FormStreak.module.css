@@ -1,0 +1,25 @@
+.row {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.result {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.win {
+  background: rgb(79 163 255 / 16%);
+  color: var(--color-win-text);
+}
+
+.loss {
+  background: rgb(255 107 107 / 16%);
+  color: var(--color-loss-text);
+}
