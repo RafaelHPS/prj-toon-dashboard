@@ -84,6 +84,7 @@ select
   mp.gold_earned,
   mp.total_damage_dealt_to_champions as damage_to_champions,
   mp.pentakills,
+  mp.item_ids,
   mp.augment_ids,
   coalesce(
     (

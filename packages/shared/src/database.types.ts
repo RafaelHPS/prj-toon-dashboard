@@ -317,6 +317,7 @@ export type Database = {
           gold_earned: number | null
           damage_to_champions: number | null
           pentakills: number | null
+          item_ids: number[] | null
           augment_ids: number[] | null
           teammate_player_ids: string[] | null
         }

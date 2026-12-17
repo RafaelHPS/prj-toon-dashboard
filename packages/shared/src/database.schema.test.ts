@@ -112,6 +112,7 @@ const EXPECTED_COLUMNS = {
     gold_earned: true,
     damage_to_champions: true,
     pentakills: true,
+    item_ids: true,
     augment_ids: true,
     teammate_player_ids: true,
   } satisfies ColumnsOf<PublicSchema['Views']['friend_participations']['Row']>,
