@@ -14,8 +14,8 @@ describe('mapMatch', () => {
     expect(match).toEqual({
       riot_match_id: 'BR1_3000000001',
       platform_id: 'BR1',
-      queue_id: 420,
-      game_mode: 'CLASSIC',
+      queue_id: 2400,
+      game_mode: 'KIWI',
       game_version: '15.23.712.1234',
       game_start_at: new Date(1_764_000_060_000).toISOString(),
       game_duration_seconds: 1_800,
@@ -52,12 +52,34 @@ describe('mapMatch', () => {
     expect(mapMatch(parseFixture(fixture), new Map()).match.is_remake).toBe(true)
   })
 
-  it('uses the Arena sub-team as team id', () => {
-    const arenaParticipant = {
-      ...buildParticipantFixture({ puuid: 'p1', teamId: 0, isWin: true }),
-      playerSubteamId: 4,
-    }
-    const fixture = buildMatchFixture({ gameMode: 'CHERRY', participants: [arenaParticipant] })
-    expect(mapMatch(parseFixture(fixture), new Map()).participants[0]?.team_id).toBe(4)
+  it('keeps augments in pick order without empty slots, and pentakills', () => {
+    const participant = buildParticipantFixture({
+      puuid: 'p1',
+      teamId: 100,
+      isWin: true,
+      pentaKills: 2,
+    })
+    const fixture = buildMatchFixture({ participants: [participant] })
+    const [mapped] = mapMatch(parseFixture(fixture), new Map()).participants
+
+    expect(mapped?.augment_ids).toEqual([1205, 1012, 1187])
+    expect(mapped?.pentakills).toBe(2)
+  })
+
+  it('accepts participants without augment fields', () => {
+    const { playerAugment1, playerAugment2, playerAugment3, playerAugment4, ...withoutAugments } =
+      buildParticipantFixture({ puuid: 'p1', teamId: 100, isWin: true })
+    expect([playerAugment1, playerAugment2, playerAugment3, playerAugment4]).toHaveLength(4)
+    const fixture = buildMatchFixture({ participants: [withoutAugments] })
+
+    expect(mapMatch(parseFixture(fixture), new Map()).participants[0]?.augment_ids).toEqual([])
+  })
+
+  it('maps team results and towers destroyed', () => {
+    const { teams } = mapMatch(parseFixture(buildMatchFixture()), new Map())
+    expect(teams).toEqual([
+      { team_id: 100, is_win: true, tower_kills: 4 },
+      { team_id: 200, is_win: false, tower_kills: 2 },
+    ])
   })
 })

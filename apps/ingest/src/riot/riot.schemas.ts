@@ -18,17 +18,6 @@ export type RiotSummoner = z.infer<typeof summonerSchema>
 
 export const matchIdsSchema = z.array(z.string().min(1))
 
-export const leagueEntrySchema = z.object({
-  queueType: z.string(),
-  tier: z.string(),
-  rank: z.string(),
-  leaguePoints: z.number().int(),
-  wins: z.number().int(),
-  losses: z.number().int(),
-})
-export const leagueEntriesSchema = z.array(leagueEntrySchema)
-export type RiotLeagueEntry = z.infer<typeof leagueEntrySchema>
-
 export const participantSchema = z.object({
   puuid: z.string().min(1),
   riotIdGameName: z.string().optional(),
@@ -37,7 +26,6 @@ export const participantSchema = z.object({
   championName: z.string(),
   champLevel: z.number().int(),
   teamId: z.number().int(),
-  playerSubteamId: z.number().int().optional(),
   teamPosition: z.string().optional(),
   win: z.boolean(),
   kills: z.number().int(),
@@ -57,9 +45,27 @@ export const participantSchema = z.object({
   item6: z.number().int(),
   summoner1Id: z.number().int(),
   summoner2Id: z.number().int(),
+  pentaKills: z.number().int().nonnegative().default(0),
+  // Augment slots follow the Arena naming in match-v5 (0 = empty slot). Not yet confirmed
+  // against a real ARAM: Mayhem payload, so every slot is optional.
+  playerAugment1: z.number().int().optional(),
+  playerAugment2: z.number().int().optional(),
+  playerAugment3: z.number().int().optional(),
+  playerAugment4: z.number().int().optional(),
+  playerAugment5: z.number().int().optional(),
+  playerAugment6: z.number().int().optional(),
   gameEndedInEarlySurrender: z.boolean().optional(),
 })
 export type RiotParticipant = z.infer<typeof participantSchema>
+
+export const teamSchema = z.object({
+  teamId: z.number().int(),
+  win: z.boolean(),
+  objectives: z
+    .object({ tower: z.object({ kills: z.number().int().nonnegative() }).optional() })
+    .optional(),
+})
+export type RiotTeam = z.infer<typeof teamSchema>
 
 export const matchSchema = z.object({
   metadata: z.object({ matchId: z.string().min(1) }),
@@ -71,6 +77,7 @@ export const matchSchema = z.object({
     gameStartTimestamp: z.number().int(),
     gameDuration: z.number().int(),
     participants: z.array(participantSchema).min(1),
+    teams: z.array(teamSchema).default([]),
   }),
 })
 export type RiotMatch = z.infer<typeof matchSchema>

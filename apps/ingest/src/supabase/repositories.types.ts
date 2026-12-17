@@ -1,5 +1,4 @@
 import type { MappedMatch } from '@ingest/mappers/match.mapper'
-import type { RankedSnapshotRow } from '@ingest/mappers/ranked.mapper'
 import type { TableRow, TableUpdate } from '@toon/shared'
 
 export type PlayerRecord = Pick<
@@ -24,16 +23,6 @@ export interface MatchesRepository {
   findExistingRiotMatchIds: (riotMatchIds: readonly string[]) => Promise<Set<string>>
   ingestMatch: (mappedMatch: MappedMatch) => Promise<void>
   linkParticipantsToPlayers: () => Promise<number>
-}
-
-export type LatestRankedSnapshot = Pick<
-  TableRow<'ranked_snapshots'>,
-  'queue_type' | 'tier' | 'rank' | 'league_points' | 'wins' | 'losses'
->
-
-export interface RankedRepository {
-  findLatestByPlayer: (playerId: string) => Promise<LatestRankedSnapshot[]>
-  insertMany: (snapshots: RankedSnapshotRow[]) => Promise<void>
 }
 
 export interface SyncRunResult {

@@ -1,6 +1,5 @@
 import { syncMatches } from '@ingest/sync/sync-matches.service'
 import { syncPlayers } from '@ingest/sync/sync-players.service'
-import { syncRanked } from '@ingest/sync/sync-ranked.service'
 import { toErrorMessage } from '@ingest/sync/sync.types'
 
 import type { SyncRunResult } from '@ingest/supabase/repositories.types'
@@ -9,7 +8,7 @@ import type { SyncDependencies, SyncFailure, SyncSettings } from '@ingest/sync/s
 const MAX_ERROR_MESSAGE_LENGTH = 2_000
 
 /**
- * Runs one full ingestion: players → matches → ranked, recording the outcome in `sync_runs`.
+ * Runs one full ingestion: players → ARAM: Mayhem matches, recording the outcome in `sync_runs`.
  * Partial failures do not abort the run; they mark it FAILED so the workflow turns red.
  */
 export async function runSync(
@@ -47,9 +46,8 @@ async function executeSteps(
     runStartedAt,
     settings,
   })
-  const rankedFailures = await syncRanked(deps, playersResult.players)
 
-  const failures = [...playersResult.failures, ...matchesResult.failures, ...rankedFailures]
+  const failures = [...playersResult.failures, ...matchesResult.failures]
   return {
     status: failures.length === 0 ? 'SUCCESS' : 'FAILED',
     matchesInserted: matchesResult.matchesInserted,

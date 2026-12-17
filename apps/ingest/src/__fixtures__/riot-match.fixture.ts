@@ -6,6 +6,7 @@ interface ParticipantFixtureOptions {
   teamId: number
   isWin: boolean
   championName?: string
+  pentaKills?: number
 }
 
 export function buildParticipantFixture(options: ParticipantFixtureOptions): Record<string, unknown> {
@@ -36,6 +37,11 @@ export function buildParticipantFixture(options: ParticipantFixtureOptions): Rec
     item6: 3340,
     summoner1Id: 4,
     summoner2Id: 14,
+    pentaKills: options.pentaKills ?? 0,
+    playerAugment1: 1205,
+    playerAugment2: 0,
+    playerAugment3: 1012,
+    playerAugment4: 1187,
     gameEndedInEarlySurrender: false,
     challenges: { kda: 4.67, killParticipation: 0.5 },
     perks: { styles: [] },
@@ -71,12 +77,25 @@ export function buildMatchFixture(options: MatchFixtureOptions = {}): Record<str
       gameCreation: 1_764_000_000_000,
       gameDuration: 1_800,
       gameStartTimestamp: 1_764_000_060_000,
-      gameMode: options.gameMode ?? 'CLASSIC',
+      gameMode: options.gameMode ?? 'KIWI',
       gameVersion: '15.23.712.1234',
       platformId: 'BR1',
-      queueId: options.queueId ?? 420,
+      queueId: options.queueId ?? 2400,
       participants,
-      teams: [],
+      teams: [
+        {
+          teamId: 100,
+          win: true,
+          bans: [],
+          objectives: { tower: { first: true, kills: 4 }, champion: { first: false, kills: 51 } },
+        },
+        {
+          teamId: 200,
+          win: false,
+          bans: [],
+          objectives: { tower: { first: false, kills: 2 }, champion: { first: true, kills: 48 } },
+        },
+      ],
     },
   }
 }

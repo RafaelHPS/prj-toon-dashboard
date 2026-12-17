@@ -3,19 +3,13 @@ import { systemClock } from '@ingest/riot/rate-limiter'
 import { getRegionalRoute } from '@ingest/riot/riot-routing.util'
 import {
   accountSchema,
-  leagueEntriesSchema,
   matchIdsSchema,
   matchSchema,
   summonerSchema,
 } from '@ingest/riot/riot.schemas'
 
 import type { RateLimiter, RateLimiterClock } from '@ingest/riot/rate-limiter'
-import type {
-  RiotAccount,
-  RiotLeagueEntry,
-  RiotMatch,
-  RiotSummoner,
-} from '@ingest/riot/riot.schemas'
+import type { RiotAccount, RiotMatch, RiotSummoner } from '@ingest/riot/riot.schemas'
 import type { RiotId } from '@toon/shared'
 import type { ZodType } from 'zod'
 
@@ -31,6 +25,8 @@ export interface RiotApiClientOptions {
 }
 
 export interface MatchIdsQuery {
+  /** Riot queue id filter (match-v5 `queue` parameter). */
+  queue?: number
   startTime?: number
   start: number
   count: number
@@ -68,13 +64,9 @@ export class RiotApiClient {
     return this.request(this.platformUrl(platform, path), summonerSchema)
   }
 
-  getLeagueEntriesByPuuid(platform: string, puuid: string): Promise<RiotLeagueEntry[]> {
-    const path = `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`
-    return this.request(this.platformUrl(platform, path), leagueEntriesSchema)
-  }
-
   getMatchIds(platform: string, puuid: string, query: MatchIdsQuery): Promise<string[]> {
     const params = new URLSearchParams({ start: String(query.start), count: String(query.count) })
+    if (query.queue !== undefined) params.set('queue', String(query.queue))
     if (query.startTime !== undefined) params.set('startTime', String(query.startTime))
     const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${params.toString()}`
     return this.request(this.regionalUrl(platform, path), matchIdsSchema)

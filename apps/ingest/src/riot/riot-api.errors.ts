@@ -10,7 +10,7 @@ export class RiotApiError extends Error {
   }
 }
 
-/** 404 — e.g. a Riot ID that does not exist or an unranked player. */
+/** 404 — e.g. a Riot ID that does not exist. */
 export class RiotNotFoundError extends RiotApiError {
   constructor(path: string) {
     super(`Riot resource not found: ${path}`, 404, path)

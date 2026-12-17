@@ -1,4 +1,4 @@
-import type { RiotMatch, RiotParticipant } from '@ingest/riot/riot.schemas'
+import type { RiotMatch, RiotParticipant, RiotTeam } from '@ingest/riot/riot.schemas'
 import type { TableInsert } from '@toon/shared'
 
 export type MatchRow = Omit<TableInsert<'matches'>, 'id' | 'created_at' | 'updated_at'>
@@ -6,14 +6,18 @@ export type ParticipantRow = Omit<
   TableInsert<'match_participants'>,
   'id' | 'match_id' | 'created_at' | 'updated_at'
 >
+export type TeamRow = Omit<
+  TableInsert<'match_teams'>,
+  'id' | 'match_id' | 'created_at' | 'updated_at'
+>
 
 export interface MappedMatch {
   match: MatchRow
   participants: ParticipantRow[]
+  teams: TeamRow[]
 }
 
-const ARENA_GAME_MODE = 'CHERRY'
-const EMPTY_ITEM_ID = 0
+const EMPTY_SLOT_ID = 0
 
 /**
  * Converts a match-v5 DTO into database rows.
@@ -24,7 +28,6 @@ export function mapMatch(
   playerIdByPuuid: ReadonlyMap<string, string>,
 ): MappedMatch {
   const { info, metadata } = riotMatch
-  const isArena = info.gameMode === ARENA_GAME_MODE
 
   return {
     match: {
@@ -38,24 +41,17 @@ export function mapMatch(
       is_remake: info.participants.some((participant) => participant.gameEndedInEarlySurrender),
     },
     participants: info.participants.map((participant, index) =>
-      mapParticipant({ participant, participantIndex: index + 1, isArena, playerIdByPuuid }),
+      mapParticipant(participant, index + 1, playerIdByPuuid),
     ),
+    teams: info.teams.map(mapTeam),
   }
 }
 
-interface MapParticipantParams {
-  participant: RiotParticipant
-  participantIndex: number
-  isArena: boolean
-  playerIdByPuuid: ReadonlyMap<string, string>
-}
-
-function mapParticipant({
-  participant,
-  participantIndex,
-  isArena,
-  playerIdByPuuid,
-}: MapParticipantParams): ParticipantRow {
+function mapParticipant(
+  participant: RiotParticipant,
+  participantIndex: number,
+  playerIdByPuuid: ReadonlyMap<string, string>,
+): ParticipantRow {
   return {
     player_id: playerIdByPuuid.get(participant.puuid) ?? null,
     puuid: participant.puuid,
@@ -65,8 +61,7 @@ function mapParticipant({
     champion_id: participant.championId,
     champion_name: participant.championName,
     champion_level: participant.champLevel,
-    // Arena has 8 duos sharing teamId; the sub-team identifies who actually played together.
-    team_id: isArena ? (participant.playerSubteamId ?? participant.teamId) : participant.teamId,
+    team_id: participant.teamId,
     team_position: participant.teamPosition ?? '',
     is_win: participant.win,
     kills: participant.kills,
@@ -79,6 +74,16 @@ function mapParticipant({
     vision_score: participant.visionScore,
     item_ids: getItemIds(participant),
     summoner_spell_ids: [participant.summoner1Id, participant.summoner2Id],
+    augment_ids: getAugmentIds(participant),
+    pentakills: participant.pentaKills,
+  }
+}
+
+function mapTeam(team: RiotTeam): TeamRow {
+  return {
+    team_id: team.teamId,
+    is_win: team.win,
+    tower_kills: team.objectives?.tower?.kills ?? 0,
   }
 }
 
@@ -92,5 +97,19 @@ function getItemIds(participant: RiotParticipant): number[] {
     participant.item4,
     participant.item5,
     participant.item6,
-  ].filter((itemId) => itemId !== EMPTY_ITEM_ID)
+  ].filter((itemId) => itemId !== EMPTY_SLOT_ID)
+}
+
+/** Augments in pick order, without empty or missing slots. */
+function getAugmentIds(participant: RiotParticipant): number[] {
+  return [
+    participant.playerAugment1,
+    participant.playerAugment2,
+    participant.playerAugment3,
+    participant.playerAugment4,
+    participant.playerAugment5,
+    participant.playerAugment6,
+  ].filter(
+    (augmentId): augmentId is number => augmentId !== undefined && augmentId !== EMPTY_SLOT_ID,
+  )
 }

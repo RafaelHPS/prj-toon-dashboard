@@ -116,6 +116,8 @@ export type Database = {
           vision_score: number
           item_ids: number[]
           summoner_spell_ids: number[]
+          augment_ids: number[]
+          pentakills: number
           created_at: string
           updated_at: string
         }
@@ -143,6 +145,8 @@ export type Database = {
           vision_score: number
           item_ids?: number[]
           summoner_spell_ids?: number[]
+          augment_ids?: number[]
+          pentakills?: number
           created_at?: string
           updated_at?: string
         }
@@ -170,6 +174,8 @@ export type Database = {
           vision_score?: number
           item_ids?: number[]
           summoner_spell_ids?: number[]
+          augment_ids?: number[]
+          pentakills?: number
           created_at?: string
           updated_at?: string
         }
@@ -190,55 +196,73 @@ export type Database = {
           },
         ]
       }
-      ranked_snapshots: {
+      match_teams: {
         Row: {
           id: string
-          player_id: string
-          queue_type: string
-          tier: string
-          rank: string
-          league_points: number
-          wins: number
-          losses: number
-          captured_at: string
+          match_id: string
+          team_id: number
+          is_win: boolean
+          tower_kills: number
           created_at: string
           updated_at: string
         }
         Insert: {
           id?: string
-          player_id: string
-          queue_type: string
-          tier: string
-          rank: string
-          league_points: number
-          wins: number
-          losses: number
-          captured_at?: string
+          match_id: string
+          team_id: number
+          is_win: boolean
+          tower_kills?: number
           created_at?: string
           updated_at?: string
         }
         Update: {
           id?: string
-          player_id?: string
-          queue_type?: string
-          tier?: string
-          rank?: string
-          league_points?: number
-          wins?: number
-          losses?: number
-          captured_at?: string
+          match_id?: string
+          team_id?: number
+          is_win?: boolean
+          tower_kills?: number
           created_at?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: 'ranked_snapshots_player_id_fkey'
-            columns: ['player_id']
+            foreignKeyName: 'match_teams_match_id_fkey'
+            columns: ['match_id']
             isOneToOne: false
-            referencedRelation: 'players'
+            referencedRelation: 'matches'
             referencedColumns: ['id']
           },
         ]
+      }
+      augments: {
+        Row: {
+          id: string
+          riot_augment_id: number
+          name: string
+          rarity: string | null
+          icon_path: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          riot_augment_id: number
+          name: string
+          rarity?: string | null
+          icon_path?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          riot_augment_id?: number
+          name?: string
+          rarity?: string | null
+          icon_path?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       sync_runs: {
         Row: {
@@ -275,61 +299,26 @@ export type Database = {
       }
     }
     Views: {
-      player_queue_stats: {
+      friend_participations: {
         Row: {
+          match_id: string | null
+          riot_match_id: string | null
+          game_start_at: string | null
+          game_duration_seconds: number | null
           player_id: string | null
-          queue_id: number | null
-          games: number | null
-          wins: number | null
+          champion_id: number | null
+          champion_name: string | null
+          team_id: number | null
+          is_win: boolean | null
           kills: number | null
           deaths: number | null
           assists: number | null
           creep_score: number | null
           gold_earned: number | null
           damage_to_champions: number | null
-          vision_score: number | null
-          duration_seconds: number | null
-          last_played_at: string | null
-        }
-        Relationships: []
-      }
-      player_champion_stats: {
-        Row: {
-          player_id: string | null
-          queue_id: number | null
-          champion_id: number | null
-          champion_name: string | null
-          games: number | null
-          wins: number | null
-          kills: number | null
-          deaths: number | null
-          assists: number | null
-          creep_score: number | null
-          duration_seconds: number | null
-        }
-        Relationships: []
-      }
-      duo_stats: {
-        Row: {
-          player_id: string | null
-          partner_id: string | null
-          queue_id: number | null
-          games: number | null
-          wins: number | null
-          last_played_at: string | null
-        }
-        Relationships: []
-      }
-      player_current_ranks: {
-        Row: {
-          player_id: string | null
-          queue_type: string | null
-          tier: string | null
-          rank: string | null
-          league_points: number | null
-          wins: number | null
-          losses: number | null
-          captured_at: string | null
+          pentakills: number | null
+          augment_ids: number[] | null
+          teammate_player_ids: string[] | null
         }
         Relationships: []
       }
@@ -340,7 +329,7 @@ export type Database = {
         Returns: number
       }
       ingest_match: {
-        Args: { p_match: Json; p_participants: Json }
+        Args: { p_match: Json; p_participants: Json; p_teams: Json }
         Returns: string
       }
     }

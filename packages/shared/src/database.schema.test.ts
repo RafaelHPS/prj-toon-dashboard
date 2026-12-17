@@ -62,22 +62,29 @@ const EXPECTED_COLUMNS = {
     vision_score: true,
     item_ids: true,
     summoner_spell_ids: true,
+    augment_ids: true,
+    pentakills: true,
     created_at: true,
     updated_at: true,
   } satisfies ColumnsOf<PublicSchema['Tables']['match_participants']['Row']>,
-  ranked_snapshots: {
+  match_teams: {
     id: true,
-    player_id: true,
-    queue_type: true,
-    tier: true,
-    rank: true,
-    league_points: true,
-    wins: true,
-    losses: true,
-    captured_at: true,
+    match_id: true,
+    team_id: true,
+    is_win: true,
+    tower_kills: true,
     created_at: true,
     updated_at: true,
-  } satisfies ColumnsOf<PublicSchema['Tables']['ranked_snapshots']['Row']>,
+  } satisfies ColumnsOf<PublicSchema['Tables']['match_teams']['Row']>,
+  augments: {
+    id: true,
+    riot_augment_id: true,
+    name: true,
+    rarity: true,
+    icon_path: true,
+    created_at: true,
+    updated_at: true,
+  } satisfies ColumnsOf<PublicSchema['Tables']['augments']['Row']>,
   sync_runs: {
     id: true,
     started_at: true,
@@ -88,52 +95,26 @@ const EXPECTED_COLUMNS = {
     created_at: true,
     updated_at: true,
   } satisfies ColumnsOf<PublicSchema['Tables']['sync_runs']['Row']>,
-  player_queue_stats: {
+  friend_participations: {
+    match_id: true,
+    riot_match_id: true,
+    game_start_at: true,
+    game_duration_seconds: true,
     player_id: true,
-    queue_id: true,
-    games: true,
-    wins: true,
+    champion_id: true,
+    champion_name: true,
+    team_id: true,
+    is_win: true,
     kills: true,
     deaths: true,
     assists: true,
     creep_score: true,
     gold_earned: true,
     damage_to_champions: true,
-    vision_score: true,
-    duration_seconds: true,
-    last_played_at: true,
-  } satisfies ColumnsOf<PublicSchema['Views']['player_queue_stats']['Row']>,
-  player_champion_stats: {
-    player_id: true,
-    queue_id: true,
-    champion_id: true,
-    champion_name: true,
-    games: true,
-    wins: true,
-    kills: true,
-    deaths: true,
-    assists: true,
-    creep_score: true,
-    duration_seconds: true,
-  } satisfies ColumnsOf<PublicSchema['Views']['player_champion_stats']['Row']>,
-  duo_stats: {
-    player_id: true,
-    partner_id: true,
-    queue_id: true,
-    games: true,
-    wins: true,
-    last_played_at: true,
-  } satisfies ColumnsOf<PublicSchema['Views']['duo_stats']['Row']>,
-  player_current_ranks: {
-    player_id: true,
-    queue_type: true,
-    tier: true,
-    rank: true,
-    league_points: true,
-    wins: true,
-    losses: true,
-    captured_at: true,
-  } satisfies ColumnsOf<PublicSchema['Views']['player_current_ranks']['Row']>,
+    pentakills: true,
+    augment_ids: true,
+    teammate_player_ids: true,
+  } satisfies ColumnsOf<PublicSchema['Views']['friend_participations']['Row']>,
 }
 
 const MIGRATIONS_DIR = join(import.meta.dirname, '../../../supabase/migrations')
@@ -157,7 +138,9 @@ interface ParticipantSeed {
 
 let db: PGlite
 
-async function insertMatch(riotMatchId: string, queueId = 420): Promise<string> {
+const ARAM_MAYHEM_QUEUE_ID = 2400
+
+async function insertMatch(riotMatchId: string, queueId = ARAM_MAYHEM_QUEUE_ID): Promise<string> {
   const result = await db.query<{ id: string }>(
     `insert into public.matches (riot_match_id, platform_id, queue_id, game_mode, game_version,
        game_start_at, game_duration_seconds)
@@ -226,7 +209,7 @@ describe('database schema', () => {
 })
 
 describe('stats views', () => {
-  it('aggregates player stats and duo pairs, excluding opponents', async () => {
+  it('lists friend participations with same-team friends, excluding opponents', async () => {
     const alice = await insertPlayer('Alice', 'puuid-alice')
     const bob = await insertPlayer('Bob', 'puuid-bob')
     const carol = await insertPlayer('Carol', 'puuid-carol')
@@ -252,25 +235,53 @@ describe('stats views', () => {
       teamId: 200,
       isWin: false,
     })
+    await insertParticipant({
+      matchId,
+      playerId: null,
+      puuid: 'puuid-stranger',
+      teamId: 100,
+      isWin: true,
+    })
 
-    const stats = await db.query<{ games: number; wins: number; kills: number }>(
-      `select games, wins, kills from public.player_queue_stats where player_id = $1`,
-      [alice],
+    const rows = await db.query<{
+      player_id: string
+      teammate_player_ids: string[]
+      creep_score: number
+    }>(
+      `select player_id, teammate_player_ids, creep_score from public.friend_participations
+       where riot_match_id = 'BR1_1'`,
     )
-    expect(stats.rows).toEqual([{ games: 1, wins: 1, kills: 10 }])
+    const byPlayer = new Map(rows.rows.map((row) => [row.player_id, row]))
+    expect(rows.rows).toHaveLength(3)
+    expect(byPlayer.get(alice)?.teammate_player_ids).toEqual([bob])
+    expect(byPlayer.get(carol)?.teammate_player_ids).toEqual([])
+    expect(byPlayer.get(alice)?.creep_score).toBe(210)
+  })
 
-    const duos = await db.query<{ games: number; wins: number }>(
-      `select games, wins from public.duo_stats
-       where (player_id = $1 and partner_id = $2) or (player_id = $2 and partner_id = $1)`,
-      [alice, bob],
-    )
-    expect(duos.rows).toEqual([{ games: 1, wins: 1 }])
+  it('keeps other queues and remakes out of friend_participations', async () => {
+    const dave = await insertPlayer('Dave', 'puuid-dave')
+    const rankedMatch = await insertMatch('BR1_RANKED', 420)
+    const remake = await insertMatch('BR1_REMAKE')
+    await db.query('update public.matches set is_remake = true where id = $1', [remake])
+    await insertParticipant({
+      matchId: rankedMatch,
+      playerId: dave,
+      puuid: 'puuid-dave',
+      teamId: 100,
+      isWin: true,
+    })
+    await insertParticipant({
+      matchId: remake,
+      playerId: dave,
+      puuid: 'puuid-dave',
+      teamId: 100,
+      isWin: true,
+    })
 
-    const opponents = await db.query(
-      `select 1 from public.duo_stats where $1 in (player_id, partner_id) and $2 in (player_id, partner_id)`,
-      [alice, carol],
-    )
-    expect(opponents.rows).toHaveLength(0)
+    const rows = await db.query('select 1 from public.friend_participations where player_id = $1', [
+      dave,
+    ])
+    expect(rows.rows).toHaveLength(0)
   })
 
   it('links participants stored before the friend was added', async () => {
@@ -295,8 +306,8 @@ describe('ingest_match function', () => {
   const matchPayload = {
     riot_match_id: 'BR1_RPC',
     platform_id: 'BR1',
-    queue_id: 450,
-    game_mode: 'ARAM',
+    queue_id: ARAM_MAYHEM_QUEUE_ID,
+    game_mode: 'KIWI',
     game_version: '15.2.1',
     game_start_at: '2026-11-01T20:00:00.000Z',
     game_duration_seconds: 1200,
@@ -324,22 +335,41 @@ describe('ingest_match function', () => {
     vision_score: 5,
     item_ids: [3089, 3020],
     summoner_spell_ids: [4, 32],
+    augment_ids: [1001, 1002],
+    pentakills: 1,
   }
+  const teamsPayload = [
+    { team_id: 100, is_win: true, tower_kills: 4 },
+    { team_id: 200, is_win: false, tower_kills: 2 },
+  ]
 
   it('inserts a match with participants and is idempotent', async () => {
     const callIngest = (): Promise<unknown> =>
-      db.query('select public.ingest_match($1::jsonb, $2::jsonb)', [
+      db.query('select public.ingest_match($1::jsonb, $2::jsonb, $3::jsonb)', [
         JSON.stringify(matchPayload),
         JSON.stringify([participantPayload]),
+        JSON.stringify(teamsPayload),
       ])
     await callIngest()
     await callIngest()
 
-    const rows = await db.query<{ item_ids: number[]; game_mode: string }>(
-      `select mp.item_ids, m.game_mode from public.match_participants mp
+    const rows = await db.query<{ item_ids: number[]; augment_ids: number[]; pentakills: number }>(
+      `select mp.item_ids, mp.augment_ids, mp.pentakills from public.match_participants mp
        join public.matches m on m.id = mp.match_id where m.riot_match_id = 'BR1_RPC'`,
     )
-    expect(rows.rows).toEqual([{ item_ids: [3089, 3020], game_mode: 'ARAM' }])
+    expect(rows.rows).toEqual([
+      { item_ids: [3089, 3020], augment_ids: [1001, 1002], pentakills: 1 },
+    ])
+
+    const teams = await db.query<{ team_id: number; tower_kills: number }>(
+      `select t.team_id, t.tower_kills from public.match_teams t
+       join public.matches m on m.id = t.match_id where m.riot_match_id = 'BR1_RPC'
+       order by t.team_id`,
+    )
+    expect(teams.rows).toEqual([
+      { team_id: 100, tower_kills: 4 },
+      { team_id: 200, tower_kills: 2 },
+    ])
   })
 })
 
@@ -348,7 +378,7 @@ describe('row level security (anon key)', () => {
     await db.exec('set role anon')
     try {
       const players = await db.query('select id from public.players')
-      const stats = await db.query('select * from public.player_queue_stats')
+      const stats = await db.query('select * from public.friend_participations')
       expect(players.rows.length).toBeGreaterThan(0)
       expect(stats.rows.length).toBeGreaterThan(0)
     } finally {
@@ -360,6 +390,10 @@ describe('row level security (anon key)', () => {
     ["insert into public.players (game_name, tag_line) values ('Hacker', 'BR1')"],
     ['update public.matches set queue_id = 0'],
     ['delete from public.match_participants'],
+    [
+      'insert into public.match_teams (match_id, team_id, is_win) select id, 100, true from public.matches limit 1',
+    ],
+    ["insert into public.augments (riot_augment_id, name) values (1, 'Hacked')"],
   ])('denies writes: %s', async (statement) => {
     await db.exec('set role anon')
     try {
@@ -381,7 +415,7 @@ describe('row level security (anon key)', () => {
       await expect(db.query('select public.link_participants_to_players()')).rejects.toThrow(
         /permission denied/,
       )
-      await expect(db.query("select public.ingest_match('{}', '[]')")).rejects.toThrow(
+      await expect(db.query("select public.ingest_match('{}', '[]', '[]')")).rejects.toThrow(
         /permission denied/,
       )
     } finally {
