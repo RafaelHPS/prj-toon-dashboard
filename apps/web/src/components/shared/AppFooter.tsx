@@ -1,9 +1,9 @@
 import { BrandLogo } from '@/components/shared/BrandLogo'
 import { cx } from '@/utils/class-names.util'
 
-import styles from './AppFooter.module.css'
+import bigoddevLogo from '@/assets/brand/bigoddev-logo.png'
 
-const COPYRIGHT_HOLDER = 'bigoddev'
+import styles from './AppFooter.module.css'
 
 /** Footer with the legal notice required by the Riot Games developer policy (kept in English). */
 export function AppFooter(): React.JSX.Element {
@@ -24,7 +24,16 @@ export function AppFooter(): React.JSX.Element {
         <div className={cx('subtle', styles.small, styles.meta)}>
           <span>Dados: API da Riot Games · Ícones: Data Dragon</span>
           <span>Projeto pessoal, sem fins lucrativos</span>
-          <span className={styles.copyright}>{`© ${year} ${COPYRIGHT_HOLDER}`}</span>
+          <p className={styles.signature}>
+            {/* Decorative: the text next to it already names the brand. */}
+            <img src={bigoddevLogo} alt="" width={40} height={40} className={styles.logo} />
+            <span>
+              {`© ${year} `}
+              <span className={styles.wordmark}>
+                bigod<span className={styles.dev}>dev</span>
+              </span>
+            </span>
+          </p>
         </div>
       </div>
     </footer>
