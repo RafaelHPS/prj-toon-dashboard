@@ -71,3 +71,64 @@ export function formatRelativeTime(isoDate: string, now: Date = new Date()): str
   const [unitName, unitSeconds] = unit
   return relativeFormatter.format(Math.round(diffSeconds / unitSeconds), unitName)
 }
+
+const shortDateFormatter = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' })
+const timeFormatter = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' })
+const integerFormatter = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 })
+const oneDecimalPercentFormatter = new Intl.NumberFormat(LOCALE, {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+const MS_PER_MINUTE = 60_000
+const MS_PER_HOUR = 60 * MS_PER_MINUTE
+
+/** ISO timestamp → "26/11" */
+export function formatShortDate(isoDate: string): string {
+  return shortDateFormatter.format(new Date(isoDate))
+}
+
+/** ISO timestamp → "19:42" */
+export function formatTime(isoDate: string): string {
+  return timeFormatter.format(new Date(isoDate))
+}
+
+/** 78410 → "78.410" */
+export function formatInteger(value: number): string {
+  return integerFormatter.format(Math.round(value))
+}
+
+/** 0.5676 → "56,8%" */
+export function formatPercentPrecise(ratio: number): string {
+  return oneDecimalPercentFormatter.format(ratio)
+}
+
+function isSameLocalDay(first: Date, second: Date): boolean {
+  return (
+    first.getFullYear() === second.getFullYear() &&
+    first.getMonth() === second.getMonth() &&
+    first.getDate() === second.getDate()
+  )
+}
+
+/**
+ * When a match was played, as in the design: "há 1 h · 19:42", "ontem · 18:33", "27/11 · 21:05".
+ */
+export function formatMatchWhen(isoDate: string, now: Date = new Date()): string {
+  const date = new Date(isoDate)
+  const diffMs = now.getTime() - date.getTime()
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+
+  let day: string
+  if (diffMs >= 0 && diffMs < MS_PER_HOUR) {
+    day = `há ${Math.max(1, Math.round(diffMs / MS_PER_MINUTE))} min`
+  } else if (diffMs >= 0 && isSameLocalDay(date, now)) {
+    day = `há ${Math.round(diffMs / MS_PER_HOUR)} h`
+  } else if (isSameLocalDay(date, yesterday)) {
+    day = 'ontem'
+  } else {
+    day = formatShortDate(isoDate)
+  }
+  return `${day} · ${formatTime(isoDate)}`
+}

@@ -3,57 +3,51 @@ import { Link } from 'react-router'
 
 import { ChampionIcon } from '@/components/ui/ChampionIcon'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { WinRateBar } from '@/components/ui/WinRateBar'
 import { ScrollArea } from '@/components/ui/ScrollArea'
+import { WinRateBar } from '@/components/ui/WinRateBar'
 import { getPlayerPath } from '@/constants/routes.constants'
-import { sortChampions } from '@/features/champions/utils/champion-summary.util'
+import {
+  CHAMPION_SORT_OPTIONS,
+  ChampionSort,
+  buildChampionStats,
+} from '@/features/champions/utils/champion-stats.util'
+import { getPlayerName } from '@/features/players/utils/player-names.util'
 import { cx } from '@/utils/class-names.util'
-import { formatKda, formatPercent } from '@/utils/format.util'
+import { formatDecimal, formatPercent } from '@/utils/format.util'
 
 import styles from './GroupChampionsTable.module.css'
 
-import type {
-  ChampionSortKey,
-  GroupChampionSummary,
-} from '@/features/champions/utils/champion-summary.util'
+import type { FriendParticipation } from '@/features/matches/types'
 import type { Player } from '@/features/players/types'
 
 interface GroupChampionsTableProps {
-  champions: readonly GroupChampionSummary[]
+  participations: readonly FriendParticipation[]
+  groupGameCount: number
   playersById: ReadonlyMap<string, Player>
 }
 
-const SORT_OPTIONS = [
-  { value: 'games', label: 'Jogos' },
-  { value: 'winRate', label: 'Vitórias' },
-  { value: 'kda', label: 'KDA' },
-] as const satisfies readonly { value: ChampionSortKey; label: string }[]
-
-const MAX_PLAYER_CHIPS = 3
-
+/** "Campeões do grupo": every champion the friends got, who played it and the best showing. */
 export function GroupChampionsTable({
-  champions,
+  participations,
+  groupGameCount,
   playersById,
 }: GroupChampionsTableProps): React.JSX.Element {
-  const [sortKey, setSortKey] = useState<ChampionSortKey>('games')
+  const [sortBy, setSortBy] = useState<ChampionSort>(ChampionSort.GAMES)
   const [search, setSearch] = useState('')
   const searchId = useId()
   const normalizedSearch = search.trim().toLowerCase()
-  const visible = sortChampions(champions, sortKey).filter((champion) =>
+  const visible = buildChampionStats(participations, sortBy).filter((champion) =>
     champion.championName.toLowerCase().includes(normalizedSearch),
   )
-  const totalGames = champions.reduce((total, champion) => total + champion.stats.games, 0)
 
   return (
-    <section aria-labelledby="h-champions" className={cx('card', styles.card)}>
-      <div className={styles.header}>
+    <section aria-labelledby="h-champions" className="card clip">
+      <div className="card-header">
         <div>
           <h2 id="h-champions" className="section-title display">
             Campeões do grupo
           </h2>
-          <p
-            className={cx('muted', styles.small)}
-          >{`${champions.length} campeões · ${totalGames} jogos dos amigos`}</p>
+          <p className="card-subtitle">{`ARAM Desordem · campeões sorteados nas ${groupGameCount} partidas do grupo`}</p>
         </div>
         <div className={styles.controls}>
           <div className={styles.field}>
@@ -71,16 +65,16 @@ export function GroupChampionsTable({
             />
           </div>
           <SegmentedControl
-            label="Ordenar por"
-            options={SORT_OPTIONS}
-            value={sortKey}
-            onChange={setSortKey}
+            label="Ordenar campeões por"
+            options={CHAMPION_SORT_OPTIONS}
+            value={sortBy}
+            onChange={setSortBy}
           />
         </div>
       </div>
       <p className="sr-only" aria-live="polite">{`${visible.length} campeões exibidos`}</p>
-      <ScrollArea label={'Tabela de campeões do grupo'}>
-        <table className="data-table" style={{ minWidth: 900 }}>
+      <ScrollArea label="Tabela de campeões do grupo">
+        <table className="data-table" style={{ minWidth: 980 }}>
           <thead>
             <tr>
               <th scope="col">Campeão</th>
@@ -92,30 +86,29 @@ export function GroupChampionsTable({
                 KDA
               </th>
               <th scope="col">Jogado por</th>
+              <th scope="col">Melhor desempenho</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((champion) => (
               <tr key={champion.championName}>
                 <td>
-                  <div className={styles.cell}>
+                  <div className="cell">
                     <ChampionIcon championName={champion.championName} />
-                    <span className={styles.strong}>{champion.championName}</span>
+                    <span className="strong">{champion.championName}</span>
                   </div>
                 </td>
-                <td className={cx('num align-end', styles.strong)}>{champion.stats.games}</td>
+                <td className="num align-end strong">{champion.stats.games}</td>
                 <td>
-                  <div className={styles.cell}>
-                    <WinRateBar winRate={champion.stats.winRate} width={96} />
-                    <span className={cx('num', styles.strong)}>
-                      {formatPercent(champion.stats.winRate)}
-                    </span>
+                  <div className="cell">
+                    <WinRateBar winRate={champion.stats.winRate} width={48} />
+                    <span className="num strong">{formatPercent(champion.stats.winRate)}</span>
                   </div>
                 </td>
-                <td className="num align-end">{formatKda(champion.stats.kda)}</td>
+                <td className="num align-end">{formatDecimal(champion.stats.kda)}</td>
                 <td>
                   <div className={styles.chips}>
-                    {champion.players.slice(0, MAX_PLAYER_CHIPS).map((share) => {
+                    {champion.playedBy.map((share) => {
                       const player = playersById.get(share.playerId)
                       if (!player) return null
                       return (
@@ -124,11 +117,25 @@ export function GroupChampionsTable({
                           to={getPlayerPath(player)}
                           className={styles.chip}
                         >
-                          {player.gameName} <span className="subtle num">{share.stats.games}</span>
+                          {player.gameName} <span className="subtle num">{share.games}</span>
                         </Link>
                       )
                     })}
                   </div>
+                </td>
+                <td>
+                  {champion.bestPerformance ? (
+                    <span>
+                      <span className="strong">
+                        {getPlayerName(playersById, champion.bestPerformance.playerId)}
+                      </span>
+                      <span
+                        className={cx('muted', styles.performance)}
+                      >{` · ${champion.bestPerformance.description}`}</span>
+                    </span>
+                  ) : (
+                    <span className="subtle">—</span>
+                  )}
                 </td>
               </tr>
             ))}

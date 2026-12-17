@@ -1,109 +1,74 @@
-import { Link } from 'react-router'
-
 import { StatTile } from '@/components/ui/StatTile'
 import { WinRateBar } from '@/components/ui/WinRateBar'
-import { getPlayerPath } from '@/constants/routes.constants'
-import { formatKda, formatPercent } from '@/utils/format.util'
+import { getFormationName } from '@/features/players/utils/player-names.util'
+import { formatPercent, formatPercentPrecise, formatShortDate } from '@/utils/format.util'
 
-import styles from './GroupSummary.module.css'
-
-import type { TogetherStats } from '@/features/matches/utils/match-insights.util'
-import type { LeaderboardEntry } from '@/features/players/utils/leaderboard.util'
-import type { StatSummary } from '@/types/stats.types'
+import type { Formation } from '@/features/formations/types'
+import type { Player } from '@/features/players/types'
+import type { GroupSummary as GroupSummaryData } from '@/features/players/utils/group-summary.util'
 
 interface GroupSummaryProps {
-  groupStats: StatSummary
-  together: TogetherStats
-  leaderboard: readonly LeaderboardEntry[]
+  summary: GroupSummaryData
+  bestTrio: Formation | undefined
+  playersById: ReadonlyMap<string, Player>
 }
 
-const MIN_GAMES_FOR_KDA_HIGHLIGHT = 5
-
-/** Four headline cards: group win rate, games together, best KDA and most active friend. */
+/** The four headline numbers of the home page. */
 export function GroupSummary({
-  groupStats,
-  together,
-  leaderboard,
+  summary,
+  bestTrio,
+  playersById,
 }: GroupSummaryProps): React.JSX.Element {
-  const eligible = leaderboard.filter((entry) => entry.stats.games >= MIN_GAMES_FOR_KDA_HIGHLIGHT)
-  const bestKda = [...eligible].sort((first, second) => second.stats.kda - first.stats.kda)[0]
-  const mostActive = [...leaderboard].sort(
-    (first, second) => second.stats.games - first.stats.games,
-  )[0]
-  const togetherWinRate = together.games === 0 ? 0 : together.wins / together.games
-
+  const streak = summary.longestGroupStreak
   return (
-    <section aria-label="Resumo do grupo" className={styles.grid}>
+    <section aria-label="Resumo do grupo" className="tile-grid">
       <StatTile
         label="Taxa de vitória do grupo"
-        value={formatPercent(groupStats.winRate)}
+        value={formatPercentPrecise(summary.winRate)}
         valueColor="var(--color-gold)"
         hint={
           <>
-            <WinRateBar winRate={groupStats.winRate} width={200} />
-            <span
-              className={styles.block}
-            >{`${groupStats.wins} vitórias · ${groupStats.losses} derrotas · ${groupStats.games} jogos`}</span>
+            <WinRateBar winRate={summary.winRate} width="100%" split />
+            <span>{`${summary.wins} vitórias · ${summary.losses} derrotas · ${summary.games} partidas`}</span>
           </>
         }
       />
       <StatTile
-        label="Jogando juntos"
-        value={together.games}
+        label="Jogando em grupo"
+        value={summary.groupPlayGames}
         hint={
           <>
-            partidas com 2+ amigos ·{' '}
-            <span
-              className={styles.winText}
-            >{`${formatPercent(togetherWinRate)} de vitórias`}</span>
+            {'partidas com 3+ amigos · '}
+            <span className="win-text strong">{`${formatPercentPrecise(summary.groupPlayWinRate)} de vitórias`}</span>
           </>
         }
       />
       <StatTile
-        label="Melhor KDA"
-        value={bestKda ? formatKda(bestKda.stats.kda) : '—'}
+        label="Melhor trio"
+        value={bestTrio ? formatPercent(bestTrio.winRate) : '—'}
         hint={
-          bestKda ? (
-            <PlayerHint
-              entry={bestKda}
-              suffix={
-                bestKda.mainChampionName ? `principal: ${bestKda.mainChampionName}` : undefined
-              }
-            />
-          ) : (
-            `mínimo de ${MIN_GAMES_FOR_KDA_HIGHLIGHT} jogos`
-          )
+          bestTrio
+            ? `${getFormationName(playersById, bestTrio.playerIds)} · ${bestTrio.games} jogos`
+            : 'Nenhum trio com jogos suficientes'
         }
       />
       <StatTile
-        label="Mais partidas"
-        value={mostActive?.stats.games ?? 0}
+        label="Maior sequência do grupo"
+        value={
+          streak ? (
+            <>
+              {streak.wins} <span className="card-title muted">vitórias</span>
+            </>
+          ) : (
+            '—'
+          )
+        }
         hint={
-          mostActive ? (
-            <PlayerHint
-              entry={mostActive}
-              suffix={`${formatPercent(mostActive.stats.winRate)} de vitórias`}
-            />
-          ) : undefined
+          streak
+            ? `${formatShortDate(streak.startAt)} a ${formatShortDate(streak.endAt)} · com 3 ou mais amigos`
+            : 'Sem vitórias com 3 ou mais amigos'
         }
       />
     </section>
-  )
-}
-
-function PlayerHint({
-  entry,
-  suffix,
-}: {
-  entry: LeaderboardEntry
-  suffix: string | undefined
-}): React.JSX.Element {
-  return (
-    <>
-      <Link className="player-link" to={getPlayerPath(entry.player)}>
-        {`${entry.player.gameName}#${entry.player.tagLine}`}
-      </Link>
-      {suffix && ` · ${suffix}`}
-    </>
   )
 }

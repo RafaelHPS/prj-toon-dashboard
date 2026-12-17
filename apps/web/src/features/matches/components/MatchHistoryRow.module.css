@@ -5,50 +5,41 @@
   gap: var(--space-3) var(--space-6);
   padding: 14px var(--space-5);
   border-top: 1px solid var(--color-border-subtle);
+  border-left: 3px solid transparent;
+}
+
+.winRow {
+  border-left-color: var(--color-win);
+}
+
+.lossRow {
+  border-left-color: var(--color-loss);
 }
 
 .meta {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  width: 136px;
-}
-
-.queue {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.caption {
-  font: var(--text-caption);
+  width: 104px;
 }
 
 .champion {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 170px;
-}
-
-.stat {
-  width: 100px;
+  width: 150px;
 }
 
 .kda {
+  width: 80px;
   font-size: 15px;
-  font-weight: 600;
 }
 
-.strong {
-  font-weight: 600;
+.build {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .friends {
-  display: flex;
-  flex: 1 1 140px;
-  align-items: center;
-  gap: 6px;
-  min-width: 120px;
+  flex: 1 1 160px;
 }
 
 .action {

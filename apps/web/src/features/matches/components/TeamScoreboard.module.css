@@ -16,24 +16,6 @@
   font-size: 13px;
 }
 
-.cell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.strong {
-  font-weight: 600;
-}
-
-.medium {
-  font-weight: 500;
-}
-
-.caption {
-  font: var(--text-caption);
-}
-
 .friendRow td {
   background: var(--color-friend-tint);
 }

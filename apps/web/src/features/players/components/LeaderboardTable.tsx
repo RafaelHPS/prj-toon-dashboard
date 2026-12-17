@@ -3,61 +3,54 @@ import { Link } from 'react-router'
 import { ChampionIcon } from '@/components/ui/ChampionIcon'
 import { FormStreak } from '@/components/ui/FormStreak'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
-import { TierEmblem } from '@/components/ui/TierEmblem'
-import { WinRateBar } from '@/components/ui/WinRateBar'
 import { ScrollArea } from '@/components/ui/ScrollArea'
+import { WinRateBar } from '@/components/ui/WinRateBar'
 import { getPlayerPath } from '@/constants/routes.constants'
-import { formatDecimal, formatKda, formatPercent } from '@/utils/format.util'
-import { formatRank } from '@/utils/rank.util'
 import { cx } from '@/utils/class-names.util'
+import { formatDecimal, formatInteger, formatPercent } from '@/utils/format.util'
 
 import styles from './LeaderboardTable.module.css'
 
-import type { RankedQueueType } from '@/features/players/types'
 import type { LeaderboardEntry } from '@/features/players/utils/leaderboard.util'
 
 interface LeaderboardTableProps {
   entries: readonly LeaderboardEntry[]
-  formByPlayerId: ReadonlyMap<string, boolean[]>
-  rankQueue: RankedQueueType
+  caption: string
 }
 
-/** Group ranking: elo, win rate, KDA, main champion and last five results per friend. */
-export function LeaderboardTable({
-  entries,
-  formByPlayerId,
-  rankQueue,
-}: LeaderboardTableProps): React.JSX.Element {
+/** Group ranking: games, win rate, KDA, damage, most played champion and last five results. */
+export function LeaderboardTable({ entries, caption }: LeaderboardTableProps): React.JSX.Element {
   return (
-    <ScrollArea label={'Ranking do grupo'}>
-      <table className="data-table" style={{ minWidth: 980 }}>
-        <caption className="sr-only">Ranking do grupo ordenado por elo</caption>
+    <ScrollArea label="Ranking do grupo">
+      <table className="data-table" style={{ minWidth: 960 }}>
+        <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             <th scope="col" style={{ width: 40 }}>
               #
             </th>
             <th scope="col">Invocador</th>
-            <th scope="col">Elo</th>
             <th scope="col" className="align-end">
-              PDL
+              Partidas
             </th>
             <th scope="col">Taxa de vitória</th>
             <th scope="col" className="align-end">
               KDA
             </th>
-            <th scope="col">Campeão principal</th>
+            <th scope="col" className="align-end">
+              Dano/min
+            </th>
+            <th scope="col">Mais jogado</th>
             <th scope="col">Últimas 5</th>
           </tr>
         </thead>
         <tbody>
+          {/* Ranked friends always come first, so the index is their position. */}
           {entries.map((entry, index) => (
             <LeaderboardRow
               key={entry.player.id}
               entry={entry}
-              position={index + 1}
-              form={formByPlayerId.get(entry.player.id) ?? []}
-              rankQueue={rankQueue}
+              position={entry.isRanked ? index + 1 : undefined}
             />
           ))}
         </tbody>
@@ -68,82 +61,66 @@ export function LeaderboardTable({
 
 interface LeaderboardRowProps {
   entry: LeaderboardEntry
-  position: number
-  form: boolean[]
-  rankQueue: RankedQueueType
+  /** Undefined when the friend is below the minimum of games. */
+  position: number | undefined
 }
 
-function LeaderboardRow({
-  entry,
-  position,
-  form,
-  rankQueue,
-}: LeaderboardRowProps): React.JSX.Element {
-  const { player, stats, mainChampionName } = entry
-  const rank = rankQueue === 'RANKED_SOLO_5x5' ? entry.soloRank : entry.flexRank
-
+function LeaderboardRow({ entry, position }: LeaderboardRowProps): React.JSX.Element {
+  const { player, stats, mostPlayed, recentForm } = entry
   return (
     <tr>
       <td className={cx('display num', position === 1 ? styles.firstPlace : styles.position)}>
-        {position}
+        {position ?? (
+          <>
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">fora do ranking, poucas partidas</span>
+          </>
+        )}
       </td>
       <td>
-        <div className={styles.cell}>
-          <ProfileAvatar
-            gameName={player.gameName}
-            profileIconId={player.profileIconId}
-            tier={rank?.tier}
-          />
+        <div className="cell">
+          <ProfileAvatar gameName={player.gameName} profileIconId={player.profileIconId} />
           <div>
             <Link className="player-link" to={getPlayerPath(player)}>
               {player.gameName}
             </Link>
             <span className="subtle">#{player.tagLine}</span>
             {player.summonerLevel !== null && (
-              <div className={cx('subtle', styles.caption)}>Nível {player.summonerLevel}</div>
+              <div className="subtle caption">Nível {player.summonerLevel}</div>
             )}
           </div>
         </div>
       </td>
+      <td className="num align-end strong">{stats.games}</td>
       <td>
-        <div className={styles.cell}>
-          <TierEmblem tier={rank?.tier} />
-          <div>
-            <div className={styles.strong}>{rank ? formatRank(rank) : 'Sem elo'}</div>
-            <div className={cx('subtle num', styles.caption)}>{stats.games} jogos</div>
-          </div>
-        </div>
-      </td>
-      <td className={cx('num align-end', styles.strong)}>
-        {rank ? rank.leaguePoints : '—'} <span className="subtle">PDL</span>
-      </td>
-      <td>
-        <div className={styles.cell}>
-          <WinRateBar winRate={stats.winRate} />
-          <span className={cx('num', styles.strong)}>{formatPercent(stats.winRate)}</span>
-          <span
-            className={cx('subtle num', styles.caption)}
-          >{`${stats.wins}V ${stats.losses}D`}</span>
+        <div className="cell">
+          <WinRateBar winRate={stats.winRate} width={48} />
+          <span className="num strong">{formatPercent(stats.winRate)}</span>
+          <span className="subtle num caption">{`${stats.wins}V ${stats.losses}D`}</span>
         </div>
       </td>
       <td className="num align-end">
-        <div className={styles.strong}>{formatKda(stats.kda)}</div>
-        <div className={cx('subtle', styles.caption)}>
+        <div className="strong">{formatDecimal(stats.kda)}</div>
+        <div className="subtle caption">
           {`${formatDecimal(stats.averageKills)} / ${formatDecimal(stats.averageDeaths)} / ${formatDecimal(stats.averageAssists)}`}
         </div>
       </td>
+      <td className="num align-end strong">{formatInteger(stats.damagePerMinute)}</td>
       <td>
-        {mainChampionName ? (
-          <div className={styles.cell}>
-            <ChampionIcon championName={mainChampionName} />
-            <span className={styles.strong}>{mainChampionName}</span>
+        {mostPlayed ? (
+          <div className="cell">
+            <ChampionIcon championName={mostPlayed.championName} />
+            <div>
+              <div className="strong">{mostPlayed.championName}</div>
+              <div className="subtle caption">{`${mostPlayed.games} jogos`}</div>
+            </div>
           </div>
         ) : (
           <span className="subtle">—</span>
         )}
       </td>
       <td>
-        <FormStreak results={form} />
+        <FormStreak results={recentForm} />
       </td>
     </tr>
   )

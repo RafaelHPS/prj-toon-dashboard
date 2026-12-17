@@ -1,89 +1,70 @@
 import { ButtonLink } from '@/components/ui/ButtonLink'
 import { ChampionIcon } from '@/components/ui/ChampionIcon'
+import { FormationBadge } from '@/components/ui/FormationBadge'
 import { ItemIcons } from '@/components/ui/ItemIcons'
-import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
+import { PlayerInitials } from '@/components/ui/PlayerInitials'
 import { ResultBadge } from '@/components/ui/ResultBadge'
-import { getPositionLabel } from '@/constants/positions.constants'
 import { getMatchPath } from '@/constants/routes.constants'
-import { formatKdaLine, getFriendParticipants } from '@/features/matches/utils/match-insights.util'
+import { AugmentIcons } from '@/features/augments/components/AugmentIcons'
+import { formatKdaLine, getGameKda } from '@/features/matches/utils/group-games.util'
+import { getPlayerName } from '@/features/players/utils/player-names.util'
 import { cx } from '@/utils/class-names.util'
-import { formatDecimal, formatDuration, formatKda, formatRelativeTime } from '@/utils/format.util'
+import { formatDecimal, formatMatchWhen } from '@/utils/format.util'
 
 import styles from './MatchHistoryRow.module.css'
 
-import type { Match } from '@/features/matches/types'
+import type { Augment } from '@/features/augments/types'
+import type { FriendParticipation } from '@/features/matches/types'
 import type { Player } from '@/features/players/types'
 
 interface MatchHistoryRowProps {
-  match: Match
-  queueLabel: string
-  player: Player
+  participation: FriendParticipation
   playersById: ReadonlyMap<string, Player>
+  augmentsById: ReadonlyMap<number, Augment>
 }
 
 export function MatchHistoryRow({
-  match,
-  queueLabel,
-  player,
+  participation,
   playersById,
-}: MatchHistoryRowProps): React.JSX.Element | null {
-  const self = match.participants.find((participant) => participant.playerId === player.id)
-  if (!self) return null
-
-  const teammates = getFriendParticipants(match).filter(
-    (participant) => participant.playerId !== player.id && participant.teamId === self.teamId,
-  )
-  const minutes = match.durationSeconds / 60
-  const when = formatRelativeTime(match.gameStartAt)
+  augmentsById,
+}: MatchHistoryRowProps): React.JSX.Element {
+  const teammates = participation.teammatePlayerIds.map((id) => getPlayerName(playersById, id))
+  const when = formatMatchWhen(participation.gameStartAt)
 
   return (
-    <li className={styles.row}>
+    <li className={cx(styles.row, participation.isWin ? styles.winRow : styles.lossRow)}>
       <div className={styles.meta}>
-        <ResultBadge isWin={self.isWin} isRemake={match.isRemake} />
-        <span className={styles.queue}>{queueLabel}</span>
-        <span
-          className={cx('subtle num', styles.caption)}
-        >{`${when} · ${formatDuration(match.durationSeconds)}`}</span>
+        <ResultBadge isWin={participation.isWin} />
+        <span className="subtle num caption">{when}</span>
       </div>
-      <div className={styles.champion}>
-        <ChampionIcon championName={self.championName} size={48} />
+      <div className={cx('cell', styles.champion)}>
+        <ChampionIcon championName={participation.championName} size={40} />
         <div>
-          <div className={styles.strong}>{self.championName}</div>
-          <div className={cx('subtle', styles.caption)}>{getPositionLabel(self.teamPosition)}</div>
+          <div className="strong">{participation.championName}</div>
+          <div className="subtle num caption">{`${participation.creepScore} CS`}</div>
         </div>
       </div>
-      <div className={cx('num', styles.stat)}>
-        <div className={styles.kda}>{formatKdaLine(self)}</div>
-        <div
-          className={cx('subtle', styles.caption)}
-        >{`KDA ${formatKda((self.kills + self.assists) / Math.max(self.deaths, 1))}`}</div>
+      <div className={styles.kda}>
+        <div className="num strong">{formatKdaLine(participation)}</div>
+        <div className="subtle num caption">{`KDA ${formatDecimal(getGameKda(participation))}`}</div>
       </div>
-      <div className={cx('num', styles.stat)}>
-        <div className={styles.strong}>{`${self.creepScore} CS`}</div>
-        <div
-          className={cx('subtle', styles.caption)}
-        >{`${formatDecimal(minutes === 0 ? 0 : self.creepScore / minutes)}/min`}</div>
+      <div className={styles.build}>
+        <AugmentIcons augmentIds={participation.augmentIds} augmentsById={augmentsById} />
+        <ItemIcons itemIds={participation.itemIds} />
       </div>
-      <ItemIcons itemIds={self.itemIds} />
-      <div className={styles.friends}>
-        {teammates.length > 0 && <span className={cx('subtle', styles.caption)}>com</span>}
-        {teammates.map((teammate) => {
-          const friend = teammate.playerId ? playersById.get(teammate.playerId) : undefined
-          const name = friend?.gameName ?? teammate.riotIdGameName ?? '?'
-          return (
-            <span key={teammate.puuid} title={name}>
-              <ProfileAvatar
-                gameName={name}
-                profileIconId={friend?.profileIconId ?? null}
-                size={28}
-              />
-              <span className="sr-only">{name}</span>
-            </span>
-          )
-        })}
+      <div className={cx('cell', styles.friends)}>
+        <FormationBadge size={teammates.length + 1} />
+        {teammates.length > 0 ? (
+          <>
+            <PlayerInitials names={teammates} />
+            <span className="sr-only">{`Com ${teammates.join(', ')}`}</span>
+          </>
+        ) : (
+          <span className="sr-only">Sem amigos do grupo</span>
+        )}
       </div>
       <ButtonLink
-        to={getMatchPath(match.riotMatchId)}
+        to={getMatchPath(participation.riotMatchId, playersById.get(participation.playerId))}
         className={styles.action}
         aria-label={`Ver detalhes da partida de ${when}`}
       >

@@ -1,82 +1,92 @@
-import { isQueueInGroup } from '@toon/shared'
+import { getPlayerParticipations } from '@/features/matches/utils/group-games.util'
+import { groupBy, summarizeParticipations } from '@/utils/stats.util'
 
-import { getRankScore } from '@/utils/rank.util'
-import { summarizeStats, sumStatTotals } from '@/utils/stats.util'
-
-import type { ChampionStatsRow } from '@/features/champions/types'
-import type { Player, PlayerQueueStats, PlayerRank } from '@/features/players/types'
+import type { FriendParticipation } from '@/features/matches/types'
+import type { Player } from '@/features/players/types'
 import type { StatSummary } from '@/types/stats.types'
-import type { QueueGroup } from '@toon/shared'
+
+export const LeaderboardSort = {
+  WINS: 'WINS',
+  KDA: 'KDA',
+  DAMAGE: 'DAMAGE',
+} as const
+
+export type LeaderboardSort = (typeof LeaderboardSort)[keyof typeof LeaderboardSort]
+
+export const LEADERBOARD_SORT_OPTIONS = [
+  { value: LeaderboardSort.WINS, label: 'Vitórias' },
+  { value: LeaderboardSort.KDA, label: 'KDA' },
+  { value: LeaderboardSort.DAMAGE, label: 'Dano' },
+] as const
+
+const RECENT_FORM_SIZE = 5
+
+export interface MostPlayedChampion {
+  championName: string
+  games: number
+}
 
 export interface LeaderboardEntry {
   player: Player
-  soloRank: PlayerRank | undefined
-  flexRank: PlayerRank | undefined
   stats: StatSummary
-  mainChampionName: string | undefined
+  mostPlayed: MostPlayedChampion | undefined
+  /** Last results, most recent first. */
+  recentForm: boolean[]
+  lastPlayedAt: string | undefined
+  /** False when the friend has fewer games than the minimum: listed after the ranked ones. */
+  isRanked: boolean
 }
 
-export interface BuildLeaderboardParams {
-  players: readonly Player[]
-  queueStats: readonly PlayerQueueStats[]
-  ranks: readonly PlayerRank[]
-  championStats: readonly ChampionStatsRow[]
-  queueGroup: QueueGroup
+const SORT_VALUE: Record<LeaderboardSort, (stats: StatSummary) => number> = {
+  WINS: (stats) => stats.winRate,
+  KDA: (stats) => stats.kda,
+  DAMAGE: (stats) => stats.damagePerMinute,
 }
 
-/**
- * Combines players, ranks and stats into leaderboard rows, sorted by Solo/Duo rank
- * (unranked last), then by win rate.
- */
-export function buildLeaderboard(params: BuildLeaderboardParams): LeaderboardEntry[] {
-  const { players, queueStats, ranks, championStats, queueGroup } = params
-  const entries = players.map((player): LeaderboardEntry => {
-    const playerRows = queueStats.filter(
-      (row) => row.playerId === player.id && isQueueInGroup(row.queueId, queueGroup),
-    )
-    return {
-      player,
-      soloRank: findRank(ranks, player.id, 'RANKED_SOLO_5x5'),
-      flexRank: findRank(ranks, player.id, 'RANKED_FLEX_SR'),
-      stats: summarizeStats(sumStatTotals(playerRows)),
-      mainChampionName: findMainChampion(championStats, player.id, queueGroup),
-    }
+/** Champion with the most games (ties: the one played most recently, first in the list). */
+export function getMostPlayedChampion(
+  participations: readonly FriendParticipation[],
+): MostPlayedChampion | undefined {
+  const byChampion = groupBy(participations, (row) => row.championName)
+  let best: MostPlayedChampion | undefined
+  byChampion.forEach((rows, championName) => {
+    if (!best || rows.length > best.games) best = { championName, games: rows.length }
   })
-  return entries.sort(compareEntries)
+  return best
 }
 
-function findRank(
-  ranks: readonly PlayerRank[],
-  playerId: string,
-  queueType: PlayerRank['queueType'],
-): PlayerRank | undefined {
-  return ranks.find((rank) => rank.playerId === playerId && rank.queueType === queueType)
+interface BuildLeaderboardParams {
+  players: readonly Player[]
+  participations: readonly FriendParticipation[]
+  sortBy: LeaderboardSort
+  minGames: number
 }
 
-function findMainChampion(
-  championStats: readonly ChampionStatsRow[],
-  playerId: string,
-  queueGroup: QueueGroup,
-): string | undefined {
-  const gamesByChampion = new Map<string, number>()
-  championStats
-    .filter((row) => row.playerId === playerId && isQueueInGroup(row.queueId, queueGroup))
-    .forEach((row) => {
-      gamesByChampion.set(
-        row.championName,
-        (gamesByChampion.get(row.championName) ?? 0) + row.games,
-      )
+/** Ranking of the group: qualified friends sorted by the chosen metric, then the others. */
+export function buildLeaderboard({
+  players,
+  participations,
+  sortBy,
+  minGames,
+}: BuildLeaderboardParams): LeaderboardEntry[] {
+  const getValue = SORT_VALUE[sortBy]
+  return players
+    .map((player): LeaderboardEntry => {
+      const rows = getPlayerParticipations(participations, player.id)
+      const stats = summarizeParticipations(rows)
+      return {
+        player,
+        stats,
+        mostPlayed: getMostPlayedChampion(rows),
+        recentForm: rows.slice(0, RECENT_FORM_SIZE).map((row) => row.isWin),
+        lastPlayedAt: rows[0]?.gameStartAt,
+        isRanked: stats.games >= minGames,
+      }
     })
-  const [mainChampion] = [...gamesByChampion].sort((first, second) => second[1] - first[1])
-  return mainChampion?.[0]
-}
-
-function compareEntries(first: LeaderboardEntry, second: LeaderboardEntry): number {
-  const scoreDifference = getEntryRankScore(second) - getEntryRankScore(first)
-  if (scoreDifference !== 0) return scoreDifference
-  return second.stats.winRate - first.stats.winRate
-}
-
-function getEntryRankScore(entry: LeaderboardEntry): number {
-  return entry.soloRank ? getRankScore(entry.soloRank) : -1
+    .sort(
+      (first, second) =>
+        Number(second.isRanked) - Number(first.isRanked) ||
+        getValue(second.stats) - getValue(first.stats) ||
+        second.stats.games - first.stats.games,
+    )
 }

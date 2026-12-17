@@ -3,7 +3,10 @@ import { defineConfig, devices } from '@playwright/test'
 const WEB_PORT = 4173
 const MOCK_API_PORT = 54321
 
-function channelOverride(): { channel?: string } {
+function channelOverride(): { channel?: string; launchOptions?: { executablePath: string } } {
+  if (process.env.PW_EXECUTABLE_PATH) {
+    return { launchOptions: { executablePath: process.env.PW_EXECUTABLE_PATH } }
+  }
   return process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}
 }
 
@@ -25,6 +28,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   // Locally you can reuse an installed browser: PW_CHANNEL=msedge npm run test:e2e
+  // or point to a binary: PW_EXECUTABLE_PATH=/path/to/chromium npm run test:e2e
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], ...channelOverride() } },
     { name: 'mobile', use: { ...devices['Pixel 7'], ...channelOverride() } },

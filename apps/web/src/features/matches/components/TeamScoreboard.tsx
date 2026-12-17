@@ -4,31 +4,32 @@ import { ChampionIcon } from '@/components/ui/ChampionIcon'
 import { ItemIcons } from '@/components/ui/ItemIcons'
 import { ResultBadge } from '@/components/ui/ResultBadge'
 import { ScrollArea } from '@/components/ui/ScrollArea'
-import { getPositionLabel } from '@/constants/positions.constants'
 import { getPlayerPath } from '@/constants/routes.constants'
-import { formatKdaLine } from '@/features/matches/utils/match-insights.util'
+import { AugmentIcons } from '@/features/augments/components/AugmentIcons'
+import { formatKdaLine, getGameKda } from '@/features/matches/utils/group-games.util'
 import { cx } from '@/utils/class-names.util'
-import { formatCompactNumber, formatDecimal, formatKda } from '@/utils/format.util'
+import { formatCompactNumber, formatDecimal, formatInteger } from '@/utils/format.util'
 
 import styles from './TeamScoreboard.module.css'
 
+import type { Augment } from '@/features/augments/types'
 import type { MatchParticipant } from '@/features/matches/types'
 import type { TeamSummary } from '@/features/matches/utils/team-summary.util'
 import type { Player } from '@/features/players/types'
 
 interface TeamScoreboardProps {
   team: TeamSummary
-  durationSeconds: number
   maxDamage: number
   playersById: ReadonlyMap<string, Player>
+  augmentsById: ReadonlyMap<number, Augment>
 }
 
 /** One team's scoreboard; friends are highlighted by row tint + "Amigo" tag + gold name. */
 export function TeamScoreboard({
   team,
-  durationSeconds,
   maxDamage,
   playersById,
+  augmentsById,
 }: TeamScoreboardProps): React.JSX.Element {
   return (
     <section
@@ -36,7 +37,7 @@ export function TeamScoreboard({
       className={cx('card', styles.card)}
     >
       <div className={styles.header}>
-        <h2 className="card-title" style={{ color: team.accentColor }}>
+        <h2 className="card-title display" style={{ color: team.accentColor }}>
           {team.name}
         </h2>
         <ResultBadge isWin={team.isWin} />
@@ -45,7 +46,7 @@ export function TeamScoreboard({
         </span>
       </div>
       <ScrollArea label={`Placar do ${team.name}`}>
-        <table className="data-table" style={{ minWidth: 1040 }}>
+        <table className="data-table" style={{ minWidth: 1100 }}>
           <thead>
             <tr>
               <th scope="col">Campeão</th>
@@ -60,9 +61,7 @@ export function TeamScoreboard({
                 Ouro
               </th>
               <th scope="col">Dano a campeões</th>
-              <th scope="col" className="align-end">
-                Visão
-              </th>
+              <th scope="col">Aumentos</th>
               <th scope="col">Itens</th>
             </tr>
           </thead>
@@ -72,9 +71,9 @@ export function TeamScoreboard({
                 key={participant.puuid}
                 participant={participant}
                 friend={participant.playerId ? playersById.get(participant.playerId) : undefined}
-                minutes={durationSeconds / 60}
                 damageShare={maxDamage === 0 ? 0 : participant.damageToChampions / maxDamage}
                 barColor={team.barColor}
+                augmentsById={augmentsById}
               />
             ))}
           </tbody>
@@ -87,70 +86,63 @@ export function TeamScoreboard({
 interface ScoreboardRowProps {
   participant: MatchParticipant
   friend: Player | undefined
-  minutes: number
   damageShare: number
   barColor: string
+  augmentsById: ReadonlyMap<number, Augment>
 }
 
 function ScoreboardRow({
   participant,
   friend,
-  minutes,
   damageShare,
   barColor,
+  augmentsById,
 }: ScoreboardRowProps): React.JSX.Element {
-  const name = friend?.gameName ?? participant.riotIdGameName ?? 'Invocador'
+  const gameName = friend?.gameName ?? participant.riotIdGameName ?? 'Invocador'
+  const tagLine = friend?.tagLine ?? participant.riotIdTagLine
+  const riotId = tagLine ? `${gameName}#${tagLine}` : gameName
+
   return (
     <tr className={cx(friend && styles.friendRow)}>
       <td>
-        <div className={styles.cell}>
+        <div className="cell">
           <ChampionIcon
             championName={participant.championName}
-            size={36}
+            size={32}
             level={participant.championLevel}
           />
-          <div>
-            <div className={styles.strong}>{participant.championName}</div>
-            <div className={cx('subtle', styles.caption)}>
-              {getPositionLabel(participant.teamPosition)}
-            </div>
-          </div>
+          <span className="strong">{participant.championName}</span>
         </div>
       </td>
       <td>
-        <div className={styles.cell}>
+        <div className="cell">
           {friend ? (
             <Link className={cx('player-link', styles.friendName)} to={getPlayerPath(friend)}>
-              {name}
+              {riotId}
             </Link>
           ) : (
-            <span className={styles.medium}>{name}</span>
+            <span>{riotId}</span>
           )}
           {friend && <span className={styles.tag}>Amigo</span>}
         </div>
       </td>
       <td className="num align-end">
-        <div className={styles.strong}>{formatKdaLine(participant)}</div>
-        <div
-          className={cx('subtle', styles.caption)}
-        >{`${formatKda((participant.kills + participant.assists) / Math.max(participant.deaths, 1))} KDA`}</div>
+        <div className="strong">{formatKdaLine(participant)}</div>
+        <div className="subtle caption">{`${formatDecimal(getGameKda(participant))} KDA`}</div>
       </td>
-      <td className="num align-end">
-        <div>{participant.creepScore}</div>
-        <div
-          className={cx('subtle', styles.caption)}
-        >{`${formatDecimal(minutes === 0 ? 0 : participant.creepScore / minutes)}/min`}</div>
-      </td>
+      <td className="num align-end">{participant.creepScore}</td>
       <td className="num align-end">{formatCompactNumber(participant.goldEarned)}</td>
       <td>
-        <div className={styles.cell}>
+        <div className="cell">
           <span className={styles.damageTrack} aria-hidden="true">
             <span style={{ width: `${Math.round(damageShare * 100)}%`, background: barColor }} />
           </span>
-          <span className="num">{participant.damageToChampions.toLocaleString('pt-BR')}</span>
+          <span className="num">{formatInteger(participant.damageToChampions)}</span>
         </div>
       </td>
-      <td className="num align-end">{participant.visionScore}</td>
+      <td>
+        <AugmentIcons augmentIds={participant.augmentIds} augmentsById={augmentsById} />
+      </td>
       <td>
         <ItemIcons itemIds={participant.itemIds} />
       </td>

@@ -1,39 +1,36 @@
+import { ARAM_MAYHEM_LABEL } from '@toon/shared'
+
 import { ChampionIcon } from '@/components/ui/ChampionIcon'
 import { ScrollArea } from '@/components/ui/ScrollArea'
-import { cx } from '@/utils/class-names.util'
-import { formatKda, formatPercent } from '@/utils/format.util'
-import { summarizeBy } from '@/utils/stats.util'
+import { formatDecimal, formatPercent } from '@/utils/format.util'
 
-import styles from './PlayerChampionsTable.module.css'
-
-import type { ChampionStatsRow } from '@/features/champions/types'
+import type { ChampionStats } from '@/features/champions/utils/champion-stats.util'
 
 interface PlayerChampionsTableProps {
-  rows: readonly ChampionStatsRow[]
+  champions: readonly ChampionStats[]
   limit?: number
 }
 
-/** A friend's most played champions across all queues. */
+/** A friend's most played champions in the period. */
 export function PlayerChampionsTable({
-  rows,
-  limit = 8,
+  champions,
+  limit = 5,
 }: PlayerChampionsTableProps): React.JSX.Element {
-  const champions = [...summarizeBy(rows, (row) => row.championName)]
-    .sort(([, first], [, second]) => second.games - first.games)
-    .slice(0, limit)
-
+  const rows = champions.slice(0, limit)
   return (
-    <section aria-labelledby="h-player-champions" className={cx('card', styles.card)}>
-      <div className={styles.header}>
-        <h2 id="h-player-champions" className="card-title">
-          Campeões mais jogados
-        </h2>
-        <p className={cx('muted', styles.small)}>Todas as filas</p>
+    <section aria-labelledby="h-player-champions" className="card clip">
+      <div className="card-header">
+        <div>
+          <h2 id="h-player-champions" className="card-title display">
+            Campeões mais jogados
+          </h2>
+          <p className="card-subtitle">{`No ${ARAM_MAYHEM_LABEL} o campeão é sorteado`}</p>
+        </div>
       </div>
-      {champions.length === 0 ? (
-        <p className={cx('muted', styles.empty)}>Nenhuma partida registrada ainda.</p>
+      {rows.length === 0 ? (
+        <p className="card-body muted">Nenhuma partida neste período.</p>
       ) : (
-        <ScrollArea label={'Tabela de campeões mais jogados'}>
+        <ScrollArea label="Campeões mais jogados">
           <table className="data-table">
             <thead>
               <tr>
@@ -50,25 +47,17 @@ export function PlayerChampionsTable({
               </tr>
             </thead>
             <tbody>
-              {champions.map(([championName, stats]) => (
+              {rows.map(({ championName, stats }) => (
                 <tr key={championName}>
-                  <td>
-                    <div className={styles.champion}>
+                  <th scope="row" style={{ fontWeight: 400 }}>
+                    <span className="cell strong">
                       <ChampionIcon championName={championName} />
-                      <span className={styles.strong}>{championName}</span>
-                    </div>
-                  </td>
+                      {championName}
+                    </span>
+                  </th>
                   <td className="num align-end">{stats.games}</td>
-                  <td
-                    className={cx('num align-end', styles.strong)}
-                    style={{
-                      color:
-                        stats.winRate >= 0.5 ? 'var(--color-win-text)' : 'var(--color-loss-text)',
-                    }}
-                  >
-                    {formatPercent(stats.winRate)}
-                  </td>
-                  <td className="num align-end">{formatKda(stats.kda)}</td>
+                  <td className="num align-end strong win-text">{formatPercent(stats.winRate)}</td>
+                  <td className="num align-end">{formatDecimal(stats.kda)}</td>
                 </tr>
               ))}
             </tbody>

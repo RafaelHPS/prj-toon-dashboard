@@ -1,0 +1,57 @@
+.podium {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.podiumCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+}
+
+.podiumTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bigRate {
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 80px 72px 88px;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+@media (max-width: 640px) {
+  .listRow {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+
+  .listRow > :nth-child(3),
+  .listRow > :nth-child(4) {
+    display: none;
+  }
+}

@@ -1,11 +1,11 @@
-/** Raw summed counters for a set of games (one queue, one champion…). Ratios are derived later. */
+/** The counters every statistic is derived from (one participation or a sum of them). */
 export interface StatTotals {
   games: number
   wins: number
   kills: number
   deaths: number
   assists: number
-  creepScore: number
+  damageToChampions: number
   durationSeconds: number
 }
 
@@ -14,7 +14,7 @@ export interface StatSummary extends StatTotals {
   losses: number
   winRate: number
   kda: number
-  creepScorePerMinute: number
+  damagePerMinute: number
   averageKills: number
   averageDeaths: number
   averageAssists: number
