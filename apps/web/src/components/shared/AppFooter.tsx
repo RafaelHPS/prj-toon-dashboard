@@ -3,8 +3,12 @@ import { cx } from '@/utils/class-names.util'
 
 import styles from './AppFooter.module.css'
 
+const COPYRIGHT_HOLDER = 'bigoddev'
+
 /** Footer with the legal notice required by the Riot Games developer policy (kept in English). */
 export function AppFooter(): React.JSX.Element {
+  const year = new Date().getFullYear()
+
   return (
     <footer className={styles.footer}>
       <div className={cx('wrap', styles.inner)}>
@@ -20,6 +24,7 @@ export function AppFooter(): React.JSX.Element {
         <div className={cx('subtle', styles.small, styles.meta)}>
           <span>Dados: API da Riot Games · Ícones: Data Dragon</span>
           <span>Projeto pessoal, sem fins lucrativos</span>
+          <span className={styles.copyright}>{`© ${year} ${COPYRIGHT_HOLDER}`}</span>
         </div>
       </div>
     </footer>

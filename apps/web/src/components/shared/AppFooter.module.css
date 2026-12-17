@@ -31,3 +31,8 @@
   font-size: 12px;
   line-height: 18px;
 }
+
+.copyright {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+}
