@@ -375,6 +375,20 @@ describe('ingest_match function', () => {
 })
 
 describe('row level security (anon key)', () => {
+  it('grants the public roles only SELECT on the read model view', async () => {
+    // Supabase's default privileges grant everything on new objects; the view must stay read-only.
+    const { rows } = await db.query<{ grantee: string; privilege_type: string }>(
+      `select grantee, privilege_type from information_schema.role_table_grants
+        where table_schema = 'public' and table_name = 'friend_participations'
+          and grantee in ('anon', 'authenticated')
+        order by grantee, privilege_type`,
+    )
+    expect(rows).toEqual([
+      { grantee: 'anon', privilege_type: 'SELECT' },
+      { grantee: 'authenticated', privilege_type: 'SELECT' },
+    ])
+  })
+
   it('allows reading public tables and views', async () => {
     await db.exec('set role anon')
     try {
