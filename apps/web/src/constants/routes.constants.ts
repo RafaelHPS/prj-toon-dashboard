@@ -1,8 +1,10 @@
 import { toRiotIdSlug } from '@toon/shared'
 
 import { DEFAULT_PERIOD, PERIOD_SEARCH_PARAM } from '@/constants/period.constants'
+import { DEFAULT_QUEUE_FILTER, QUEUE_FILTER_SEARCH_PARAM } from '@/constants/queue-filter.constants'
 
 import type { StatsPeriod } from '@/constants/period.constants'
+import type { QueueFilter } from '@/constants/queue-filter.constants'
 import type { RiotId } from '@toon/shared'
 
 export const ROUTES = {
@@ -25,7 +27,15 @@ export function getMatchPath(riotMatchId: string, viewer?: RiotId): string {
   return viewer ? `${path}?${MATCH_VIEWER_SEARCH_PARAM}=${toRiotIdSlug(viewer)}` : path
 }
 
-/** Keeps the selected period when linking between stats pages. */
-export function withPeriod(path: string, period: StatsPeriod): string {
-  return period === DEFAULT_PERIOD ? path : `${path}?${PERIOD_SEARCH_PARAM}=${period}`
+/** Keeps the selected period and queue when linking between stats pages. */
+export function withStatsFilters(
+  path: string,
+  period: StatsPeriod,
+  queue: QueueFilter = DEFAULT_QUEUE_FILTER,
+): string {
+  const params = new URLSearchParams()
+  if (period !== DEFAULT_PERIOD) params.set(PERIOD_SEARCH_PARAM, period)
+  if (queue !== DEFAULT_QUEUE_FILTER) params.set(QUEUE_FILTER_SEARCH_PARAM, queue)
+  const search = params.toString()
+  return search ? `${path}?${search}` : path
 }

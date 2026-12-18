@@ -10,7 +10,7 @@ import { MatchLegend } from '@/features/matches/components/MatchLegend'
 import { MatchSummaryHeader } from '@/features/matches/components/MatchSummaryHeader'
 import { TeamScoreboard } from '@/features/matches/components/TeamScoreboard'
 import { useMatchDetail } from '@/features/matches/hooks/useMatches'
-import { summarizeTeams } from '@/features/matches/utils/team-summary.util'
+import { getAugmentsPerPlayer, summarizeTeams } from '@/features/matches/utils/team-summary.util'
 import { usePlayers } from '@/features/players/hooks/usePlayers'
 import NotFoundPage from '@/pages/NotFoundPage'
 
@@ -27,6 +27,7 @@ export default function MatchPage(): React.JSX.Element {
 
   const playersById = new Map((playersQuery.data ?? []).map((player) => [player.id, player]))
   const teams = match ? summarizeTeams(match) : []
+  const showAugments = match ? getAugmentsPerPlayer(match) > 0 : false
   const maxDamage = Math.max(
     0,
     ...(match?.participants.map((participant) => participant.damageToChampions) ?? []),
@@ -62,7 +63,7 @@ export default function MatchPage(): React.JSX.Element {
             ]}
           />
           <MatchSummaryHeader match={match} teams={teams} />
-          <MatchLegend />
+          <MatchLegend showAugments={showAugments} />
           {teams.map((team) => (
             <TeamScoreboard
               key={team.teamId}
@@ -70,6 +71,7 @@ export default function MatchPage(): React.JSX.Element {
               maxDamage={maxDamage}
               playersById={playersById}
               augmentsById={augmentsById}
+              showAugments={showAugments}
             />
           ))}
           <div className="cell">

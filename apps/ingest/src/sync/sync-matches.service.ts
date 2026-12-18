@@ -1,4 +1,4 @@
-import { ARAM_MAYHEM_QUEUE_ID } from '@toon/shared'
+import { TRACKED_QUEUE_IDS } from '@toon/shared'
 
 import { mapMatch } from '@ingest/mappers/match.mapper'
 import { toErrorMessage } from '@ingest/sync/sync.types'
@@ -96,7 +96,11 @@ async function collectMatchIds(
   return { platformByMatchId, listedPlayerIds }
 }
 
-/** Pages through match-v5 ids since the player's last sync (or the backfill window). */
+/**
+ * Lists the player's match ids for every tracked queue since the last sync (or the backfill
+ * window). match-v5 filters by a single queue per call, so each queue is paged on its own, up to
+ * maxMatchesPerPlayer ids per queue.
+ */
 async function listPlayerMatchIds(
   deps: SyncMatchesDeps,
   { player, settings }: { player: ResolvedPlayer; settings: SyncSettings },
@@ -104,16 +108,20 @@ async function listPlayerMatchIds(
   const startTime = getStartTimeSeconds(player.last_synced_at, settings.backfillDays)
   const matchIds: string[] = []
 
-  while (matchIds.length < settings.maxMatchesPerPlayer) {
-    const count = Math.min(MATCH_IDS_PAGE_SIZE, settings.maxMatchesPerPlayer - matchIds.length)
-    const page = await deps.riotApi.getMatchIds(player.platform, player.puuid, {
-      queue: ARAM_MAYHEM_QUEUE_ID,
-      startTime,
-      start: matchIds.length,
-      count,
-    })
-    matchIds.push(...page)
-    if (page.length < count) break
+  for (const queue of TRACKED_QUEUE_IDS) {
+    let listed = 0
+    while (listed < settings.maxMatchesPerPlayer) {
+      const count = Math.min(MATCH_IDS_PAGE_SIZE, settings.maxMatchesPerPlayer - listed)
+      const page = await deps.riotApi.getMatchIds(player.platform, player.puuid, {
+        queue,
+        startTime,
+        start: listed,
+        count,
+      })
+      matchIds.push(...page)
+      listed += page.length
+      if (page.length < count) break
+    }
   }
   return matchIds
 }

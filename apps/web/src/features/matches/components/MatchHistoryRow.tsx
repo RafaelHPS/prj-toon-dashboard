@@ -49,7 +49,9 @@ export function MatchHistoryRow({
         <div className="subtle num caption">{`KDA ${formatDecimal(getGameKda(participation))}`}</div>
       </div>
       <div className={styles.build}>
-        <AugmentIcons augmentIds={participation.augmentIds} augmentsById={augmentsById} />
+        {participation.augmentIds.length > 0 && (
+          <AugmentIcons augmentIds={participation.augmentIds} augmentsById={augmentsById} />
+        )}
         <ItemIcons itemIds={participation.itemIds} />
       </div>
       <div className={cx('cell', styles.friends)}>

@@ -1,18 +1,18 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 
-import { ARAM_MAYHEM_LABEL } from '@toon/shared'
-
-import { PeriodControl } from '@/components/shared/PeriodControl'
+import { StatsFilters } from '@/components/shared/StatsFilters'
 import { FormStreak } from '@/components/ui/FormStreak'
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar'
 import { QueryState } from '@/components/ui/QueryState'
 import { MIN_RANKED_GAMES, getPeriodStart } from '@/constants/period.constants'
-import { getPlayerPath, withPeriod } from '@/constants/routes.constants'
+import { QUEUE_FILTER_LABELS } from '@/constants/queue-filter.constants'
+import { getPlayerPath, withStatsFilters } from '@/constants/routes.constants'
 import { useFriendParticipations } from '@/features/matches/hooks/useMatches'
 import { usePlayers } from '@/features/players/hooks/usePlayers'
 import { LeaderboardSort, buildLeaderboard } from '@/features/players/utils/leaderboard.util'
 import { usePeriod } from '@/hooks/usePeriod'
+import { useQueueFilter } from '@/hooks/useQueueFilter'
 import { cx } from '@/utils/class-names.util'
 import { formatDecimal, formatPercent } from '@/utils/format.util'
 
@@ -21,8 +21,9 @@ import styles from './PlayersPage.module.css'
 /** Every friend of the group, alphabetically, linking to the profile. */
 export default function PlayersPage(): React.JSX.Element {
   const [period, setPeriod] = usePeriod()
+  const [queue, setQueue] = useQueueFilter()
   const players = usePlayers()
-  const participations = useFriendParticipations(getPeriodStart(period))
+  const participations = useFriendParticipations(getPeriodStart(period), queue)
 
   const entries = useMemo(
     () =>
@@ -39,13 +40,18 @@ export default function PlayersPage(): React.JSX.Element {
     <>
       <section aria-labelledby="h-players" className="page-hero">
         <div>
-          <p className="label">{`Toon Squad · ${ARAM_MAYHEM_LABEL}`}</p>
+          <p className="label">{`Toon Squad · ${QUEUE_FILTER_LABELS[queue]}`}</p>
           <h1 id="h-players" className="page-title display">
             Jogadores
           </h1>
           <p className="page-subtitle">{`${entries.length} invocadores do grupo`}</p>
         </div>
-        <PeriodControl value={period} onChange={setPeriod} />
+        <StatsFilters
+          period={period}
+          onPeriodChange={setPeriod}
+          queue={queue}
+          onQueueChange={setQueue}
+        />
       </section>
       <QueryState
         isLoading={players.isLoading || participations.isLoading}
@@ -63,7 +69,10 @@ export default function PlayersPage(): React.JSX.Element {
                   size={48}
                 />
                 <div>
-                  <Link className="player-link" to={withPeriod(getPlayerPath(player), period)}>
+                  <Link
+                    className="player-link"
+                    to={withStatsFilters(getPlayerPath(player), period, queue)}
+                  >
                     {player.gameName}
                     <span className="subtle">#{player.tagLine}</span>
                   </Link>

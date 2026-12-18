@@ -6,8 +6,13 @@
 
 type Row = Record<string, unknown>
 
-const ARAM_MAYHEM_QUEUE_ID = 2400
-const OTHER_QUEUE_ID = 450
+/** Queues the view keeps (https://static.developer.riotgames.com/docs/lol/queues.json). */
+const QueueId = { RANKED_SOLO: 420, RANKED_FLEX: 440, ARAM: 450, ARAM_MAYHEM: 2400 } as const
+const VIEW_QUEUE_IDS: readonly number[] = Object.values(QueueId)
+/** Most games are ARAM or ranked; a few are ARAM: Mayhem, the only queue with augments. */
+const QUEUE_ROTATION = [QueueId.ARAM, QueueId.RANKED_SOLO, QueueId.ARAM, QueueId.RANKED_FLEX]
+/** URF: a queue the view leaves out. */
+const OTHER_QUEUE_ID = 900
 const MATCH_COUNT = 170
 const HISTORY_DAYS = 110
 const AUGMENTS_PER_PLAYER = 4
@@ -193,6 +198,7 @@ interface ParticipantSeed {
   friend: (typeof FRIENDS)[number] | undefined
   champion: (typeof CHAMPIONS)[number]
   durationMinutes: number
+  hasAugments: boolean
 }
 
 function buildParticipant({
@@ -202,6 +208,7 @@ function buildParticipant({
   friend,
   champion,
   durationMinutes,
+  hasAugments,
 }: ParticipantSeed): MockParticipant {
   const kills = between(2, 22)
   return {
@@ -224,7 +231,7 @@ function buildParticipant({
     total_damage_dealt_to_champions: between(1_100, 3_000) * durationMinutes,
     pentakills: kills > 18 && random() < 0.3 ? 1 : 0,
     item_ids: shuffle(ITEMS).slice(0, 6),
-    augment_ids: pickAugments(),
+    augment_ids: hasAugments ? pickAugments() : [],
   }
 }
 
@@ -235,11 +242,16 @@ function buildMatch(matchIndex: number, now: number): MockMatch {
   const durationSeconds = between(14 * 60, 24 * 60)
   const friendTeamId = random() < 0.5 ? 100 : 200
   const friends = pickFriends(pickFormationSize())
-  // ARAM never repeats a champion inside one match.
+  // No queue repeats a champion inside one match.
   const champions = shuffle(CHAMPIONS).slice(0, 10)
   const skill = friends.reduce((total, friend) => total + friend.skill, 0) / friends.length
   const friendsWin = random() < 0.5 + skill + (friends.length - 1) * 0.02
-  const queueId = matchIndex === 7 ? OTHER_QUEUE_ID : ARAM_MAYHEM_QUEUE_ID
+  const queueId =
+    matchIndex === 7
+      ? OTHER_QUEUE_ID
+      : matchIndex % 10 === 9
+        ? QueueId.ARAM_MAYHEM
+        : (QUEUE_ROTATION[matchIndex % QUEUE_ROTATION.length] ?? QueueId.ARAM)
 
   const participants = Array.from({ length: 10 }, (_, index) => {
     const teamId = index < 5 ? 100 : 200
@@ -252,6 +264,7 @@ function buildMatch(matchIndex: number, now: number): MockMatch {
       friend,
       champion: champions[index] as (typeof CHAMPIONS)[number],
       durationMinutes: Math.round(durationSeconds / 60),
+      hasAugments: queueId === QueueId.ARAM_MAYHEM,
     })
   })
 
@@ -285,9 +298,9 @@ export const MOCK_PLAYERS: Row[] = FRIENDS.map((friend) => {
   return player
 })
 
-/** Same shape and filters as the SQL view (queue 2400, no remakes, friends only). */
+/** Same shape and filters as the SQL view (tracked queues, no remakes, friends only). */
 export const MOCK_FRIEND_PARTICIPATIONS: Row[] = MOCK_MATCHES.filter(
-  (match) => match.queue_id === ARAM_MAYHEM_QUEUE_ID && !match.is_remake,
+  (match) => VIEW_QUEUE_IDS.includes(match.queue_id) && !match.is_remake,
 ).flatMap((match) =>
   match.match_participants
     .filter((participant) => participant.player_id !== null)
@@ -310,6 +323,7 @@ export const MOCK_FRIEND_PARTICIPATIONS: Row[] = MOCK_MATCHES.filter(
       pentakills: participant.pentakills,
       item_ids: participant.item_ids,
       augment_ids: participant.augment_ids,
+      queue_id: match.queue_id,
       teammate_player_ids: match.match_participants
         .filter(
           (mate) =>

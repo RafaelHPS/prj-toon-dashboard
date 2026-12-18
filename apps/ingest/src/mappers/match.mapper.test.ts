@@ -14,8 +14,8 @@ describe('mapMatch', () => {
     expect(match).toEqual({
       riot_match_id: 'BR1_3000000001',
       platform_id: 'BR1',
-      queue_id: 2400,
-      game_mode: 'KIWI',
+      queue_id: 450,
+      game_mode: 'ARAM',
       game_version: '15.23.712.1234',
       game_start_at: new Date(1_764_000_060_000).toISOString(),
       game_duration_seconds: 1_800,

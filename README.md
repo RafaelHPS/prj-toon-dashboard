@@ -1,8 +1,8 @@
 # Toon Dashboard
 
-Dashboard de estatísticas de **ARAM Desordem** (ARAM: Mayhem, fila `2400`) de um grupo de amigos: ranking do
-grupo, perfil de cada jogador, placar de cada partida com aumentos, formações que mais vencem (da dupla ao
-quinteto) e campeões do grupo.
+Dashboard de estatísticas de **Ranqueada Solo/Duo, Ranqueada Flex e ARAM** de um grupo de amigos: ranking do
+grupo, perfil de cada jogador, placar de cada partida, formações que mais vencem (da dupla ao quinteto) e
+campeões do grupo, com filtro por fila e por período.
 
 Os dados vêm da **API da Riot**, são gravados no **Supabase** por um job agendado no **GitHub Actions**
 e o site estático é publicado no **GitHub Pages**. Tudo em **TypeScript** estrito, seguindo o guia
@@ -42,15 +42,23 @@ flowchart LR
 
 ## Escopo e decisões de produto
 
-- **Só ARAM Desordem.** A coleta pede ao match-v5 apenas `queue=2400`. O id foi confirmado na
-  [lista oficial de filas](https://static.developer.riotgames.com/docs/lol/queues.json) ("ARAM: Mayhem").
-  Não há elo/PDL: essa fila não é ranqueada.
+- **Filas: Ranqueada Solo/Duo (`420`), Ranqueada Flex (`440`) e ARAM (`450`).** A coleta pede ao match-v5
+  uma fila por vez (`queue=`), até `max_matches_per_player` partidas **por jogador e por fila**. Os ids vêm da
+  [lista oficial de filas](https://static.developer.riotgames.com/docs/lol/queues.json). O site filtra por fila
+  (`?fila=todas|aram|solo|flex`). O elo/PDL ainda não é exibido.
+- **ARAM Desordem (ARAM: Mayhem, `2400`) não é coletado.** A Riot mantém essas partidas privadas: o match-v5
+  não as lista por PUUID e responde `403` ao buscá-las por id. A Riot respondeu
+  "Expected behavior. Mayhem matches are private." em
+  [developer-relations#1109](https://github.com/RiotGames/developer-relations/issues/1109); veja também
+  [#1204](https://github.com/RiotGames/developer-relations/issues/1204). O banco, a view e o site continuam
+  aceitando a fila `2400` (com aumentos), caso ela passe a ser liberada.
 - **Período**: 7 dias, 30 dias (padrão) ou Temporada, guardado na URL (`?periodo=7d|30d|temporada`).
   "Temporada" é o **ano civil** (desde 1º de janeiro), uma decisão do projeto.
 - **Formações**: partidas em que todos os amigos estavam no mesmo time. Os mínimos para entrar no ranking são
   15 jogos (dupla), 8 (trio), 5 (quarteto) e 3 (quinteto). "Melhor parceiro" exige 5 jogos juntos.
-- **Aumentos**: o worker grava os ids de `playerAugment1..6` do match-v5. Esses nomes de campo vêm do modo
-  Arena e **ainda não foram confirmados para o ARAM Desordem** numa partida real. O catálogo (`augments`:
+- **Aumentos** (só ARAM Desordem): o worker grava os ids de `playerAugment1..6` do match-v5. Esses nomes de
+  campo vêm do modo Arena e **ainda não foram confirmados para o ARAM Desordem** numa partida real. Nas outras
+  filas a lista fica vazia e o site esconde a parte de aumentos. O catálogo (`augments`:
   nome, raridade Prata/Ouro/Prismático, ícone) **ainda não tem fonte oficial definida**, então a tabela começa
   vazia e o site mostra os aumentos sem raridade até ela ser preenchida.
 
@@ -62,7 +70,7 @@ apps/
   web/         SPA React (pages, components/ui|shared, features/*, services, hooks, utils)
     e2e/       Playwright + axe e um mock do PostgREST com dados fictícios
 packages/
-  shared/      tipos do banco, constante da fila 2400, utilitários de Riot ID
+  shared/      tipos do banco, filas coletadas, utilitários de Riot ID
 supabase/
   migrations/  schema, views, RLS/grants e a RPC de ingestão
 .github/workflows/
@@ -110,7 +118,8 @@ npm run dev
 4. **GitHub → Settings → Pages → Source: GitHub Actions**.
 5. Cadastre os amigos pelo workflow **Add player** (Actions → Add player → Run workflow, um Riot ID por execução).
    Ele usa os mesmos secrets, então não precisa de `.env` local.
-6. Rode o workflow **Ingest matches** manualmente uma vez (dá para aumentar `max_matches_per_player` no backfill).
+6. Rode o workflow **Ingest matches** manualmente uma vez. Para o histórico inicial, aumente `backfill_days`
+   (até 365, vale para jogadores ainda não sincronizados) e, se quiser, `max_matches_per_player` (por fila).
 
 > Workflows agendados do GitHub são pausados após 60 dias sem atividade no repositório.
 
@@ -126,7 +135,7 @@ npm run test:e2e -w @toon/web   # Playwright + axe (WCAG 2.2 AA), desktop e mobi
 Para usar um Chromium já instalado nos e2e: `PW_EXECUTABLE_PATH=/caminho/do/chromium npm run test:e2e -w @toon/web`.
 
 - Os testes de banco aplicam as migrations num Postgres embutido (**PGlite**) e verificam colunas × tipos,
-  a view `friend_participations` (só fila 2400, sem remakes, colegas de time), a RPC idempotente (partida,
+  a view `friend_participations` (só filas 420/440/450/2400, sem remakes, colegas de time), a RPC idempotente (partida,
   participantes, times e aumentos) e que a role `anon` **não** consegue escrever.
 - Os testes E2E rodam contra o **build de produção** e falham em qualquer violação de acessibilidade.
   Eles já pegaram um bug real: textos `sr-only` alargavam a página no celular.

@@ -67,6 +67,32 @@ test.describe('group dashboard', () => {
     await expectNoAccessibilityViolations(page)
   })
 
+  test('filters by queue and keeps the queue in links', async ({ page }) => {
+    await page.goto('./')
+    await page
+      .getByRole('group', { name: 'Fila' })
+      .getByRole('button', { name: 'Solo/Duo' })
+      .click()
+    await expect(page).toHaveURL(/fila=solo/)
+    await expect(page.getByText('Grupo · Ranqueada Solo/Duo')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Ver todas as formações' })).toHaveAttribute(
+      'href',
+      /fila=solo/,
+    )
+    await expectNoAccessibilityViolations(page)
+  })
+
+  test('shows augments only for matches that have them', async ({ page }) => {
+    await page.goto('./matches/BR1_3051811212')
+    await expect(page.getByRole('heading', { level: 1, name: 'ARAM Desordem' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Aumentos' }).first()).toBeVisible()
+
+    await page.goto('./matches/BR1_3051811204')
+    await expect(page.getByRole('heading', { level: 1, name: 'Ranqueada Solo/Duo' })).toBeVisible()
+    await expect(page.getByText(/Summoner’s Rift/)).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Aumentos' })).toHaveCount(0)
+  })
+
   test('formations and champions page is accessible', async ({ page }) => {
     await page.goto('./formations')
 

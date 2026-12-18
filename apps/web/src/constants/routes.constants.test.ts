@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getMatchPath, getPlayerPath, withPeriod } from '@/constants/routes.constants'
+import { getMatchPath, getPlayerPath, withStatsFilters } from '@/constants/routes.constants'
 
 describe('routes', () => {
   it('builds a player path from the Riot ID', () => {
@@ -15,7 +15,11 @@ describe('routes', () => {
   })
 
   it('only adds the period when it differs from the default', () => {
-    expect(withPeriod('/formations', '30d')).toBe('/formations')
-    expect(withPeriod('/formations', '7d')).toBe('/formations?periodo=7d')
+    expect(withStatsFilters('/formations', '30d')).toBe('/formations')
+    expect(withStatsFilters('/formations', '7d')).toBe('/formations?periodo=7d')
+    expect(withStatsFilters('/formations', '30d', 'solo')).toBe('/formations?fila=solo')
+    expect(withStatsFilters('/formations', 'temporada', 'aram')).toBe(
+      '/formations?periodo=temporada&fila=aram',
+    )
   })
 })

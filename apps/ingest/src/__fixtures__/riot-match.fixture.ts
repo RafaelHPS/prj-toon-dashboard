@@ -77,10 +77,10 @@ export function buildMatchFixture(options: MatchFixtureOptions = {}): Record<str
       gameCreation: 1_764_000_000_000,
       gameDuration: 1_800,
       gameStartTimestamp: 1_764_000_060_000,
-      gameMode: options.gameMode ?? 'KIWI',
+      gameMode: options.gameMode ?? 'ARAM',
       gameVersion: '15.23.712.1234',
       platformId: 'BR1',
-      queueId: options.queueId ?? 2400,
+      queueId: options.queueId ?? 450,
       participants,
       teams: [
         {

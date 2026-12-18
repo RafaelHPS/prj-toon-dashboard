@@ -1,5 +1,3 @@
-import { ARAM_MAYHEM_LABEL } from '@toon/shared'
-
 import { ChampionIcon } from '@/components/ui/ChampionIcon'
 import { ScrollArea } from '@/components/ui/ScrollArea'
 import { formatDecimal, formatPercent } from '@/utils/format.util'
@@ -24,7 +22,7 @@ export function PlayerChampionsTable({
           <h2 id="h-player-champions" className="card-title display">
             Campeões mais jogados
           </h2>
-          <p className="card-subtitle">{`No ${ARAM_MAYHEM_LABEL} o campeão é sorteado`}</p>
+          <p className="card-subtitle">{'Mais partidas no período e na fila escolhidos'}</p>
         </div>
       </div>
       {rows.length === 0 ? (

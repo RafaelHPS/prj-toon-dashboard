@@ -22,6 +22,8 @@ interface TeamScoreboardProps {
   maxDamage: number
   playersById: ReadonlyMap<string, Player>
   augmentsById: ReadonlyMap<number, Augment>
+  /** Only ARAM: Mayhem has augments; the column is hidden for the other queues. */
+  showAugments: boolean
 }
 
 /** One team's scoreboard; friends are highlighted by row tint + "Amigo" tag + gold name. */
@@ -30,6 +32,7 @@ export function TeamScoreboard({
   maxDamage,
   playersById,
   augmentsById,
+  showAugments,
 }: TeamScoreboardProps): React.JSX.Element {
   return (
     <section
@@ -61,7 +64,7 @@ export function TeamScoreboard({
                 Ouro
               </th>
               <th scope="col">Dano a campeões</th>
-              <th scope="col">Aumentos</th>
+              {showAugments && <th scope="col">Aumentos</th>}
               <th scope="col">Itens</th>
             </tr>
           </thead>
@@ -74,6 +77,7 @@ export function TeamScoreboard({
                 damageShare={maxDamage === 0 ? 0 : participant.damageToChampions / maxDamage}
                 barColor={team.barColor}
                 augmentsById={augmentsById}
+                showAugments={showAugments}
               />
             ))}
           </tbody>
@@ -89,6 +93,7 @@ interface ScoreboardRowProps {
   damageShare: number
   barColor: string
   augmentsById: ReadonlyMap<number, Augment>
+  showAugments: boolean
 }
 
 function ScoreboardRow({
@@ -97,6 +102,7 @@ function ScoreboardRow({
   damageShare,
   barColor,
   augmentsById,
+  showAugments,
 }: ScoreboardRowProps): React.JSX.Element {
   const gameName = friend?.gameName ?? participant.riotIdGameName ?? 'Invocador'
   const tagLine = friend?.tagLine ?? participant.riotIdTagLine
@@ -140,9 +146,11 @@ function ScoreboardRow({
           <span className="num">{formatInteger(participant.damageToChampions)}</span>
         </div>
       </td>
-      <td>
-        <AugmentIcons augmentIds={participant.augmentIds} augmentsById={augmentsById} />
-      </td>
+      {showAugments && (
+        <td>
+          <AugmentIcons augmentIds={participant.augmentIds} augmentsById={augmentsById} />
+        </td>
+      )}
       <td>
         <ItemIcons itemIds={participant.itemIds} />
       </td>
