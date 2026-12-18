@@ -108,7 +108,9 @@ npm run dev
    - Secrets: `RIOT_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
    - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e, opcionalmente, `VITE_BASE_PATH` e `BACKFILL_DAYS`
 4. **GitHub → Settings → Pages → Source: GitHub Actions**.
-5. Rode o workflow **Ingest matches** manualmente uma vez (dá para aumentar `max_matches_per_player` no backfill).
+5. Cadastre os amigos pelo workflow **Add player** (Actions → Add player → Run workflow, um Riot ID por execução).
+   Ele usa os mesmos secrets, então não precisa de `.env` local.
+6. Rode o workflow **Ingest matches** manualmente uma vez (dá para aumentar `max_matches_per_player` no backfill).
 
 > Workflows agendados do GitHub são pausados após 60 dias sem atividade no repositório.
 
