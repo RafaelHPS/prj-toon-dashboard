@@ -73,6 +73,9 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: false,
+      // Fonts stay as files: inlined data: URIs would be blocked by the CSP's font-src 'self'.
+      assetsInlineLimit: (filePath: string): boolean | undefined =>
+        /\.(woff2?|ttf|otf)$/.test(filePath) ? false : undefined,
     },
     test: {
       environment: 'jsdom',

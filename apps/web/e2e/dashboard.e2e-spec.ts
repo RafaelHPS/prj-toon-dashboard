@@ -19,6 +19,19 @@ async function expectNoAccessibilityViolations(page: Page): Promise<void> {
 }
 
 test.describe('group dashboard', () => {
+  test('loads without Content Security Policy violations', async ({ page }) => {
+    const violations: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes('Content Security Policy')) {
+        violations.push(message.text().slice(0, 200))
+      }
+    })
+    await page.goto('./')
+    await expect(page.getByRole('heading', { level: 1, name: 'Toon Squad' })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(violations).toEqual([])
+  })
+
   test('shows the ranking, sorts it and switches the period', async ({ page }) => {
     await page.goto('./')
 
