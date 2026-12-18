@@ -320,6 +320,7 @@ export type Database = {
           item_ids: number[] | null
           augment_ids: number[] | null
           teammate_player_ids: string[] | null
+          queue_id: number | null
         }
         Relationships: []
       }

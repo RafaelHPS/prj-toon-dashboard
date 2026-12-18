@@ -19,6 +19,7 @@ export function buildParticipation(
   return {
     matchId: 'm1',
     riotMatchId: 'BR1_1',
+    queueId: 450,
     gameStartAt: '2026-11-29T10:00:00.000Z',
     durationSeconds: 1_200,
     playerId: 'p1',
@@ -95,7 +96,7 @@ export function buildMatch(overrides: Partial<Match> = {}): Match {
   return {
     id: 'match-uuid',
     riotMatchId: 'BR1_1',
-    queueId: 2400,
+    queueId: 450,
     gameVersion: '16.23.712.1234',
     gameStartAt: '2026-11-29T10:00:00.000Z',
     durationSeconds: 1_200,

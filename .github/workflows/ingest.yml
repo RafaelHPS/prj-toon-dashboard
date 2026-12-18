@@ -7,9 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       max_matches_per_player:
-        description: 'Max matches listed per player (use a higher value for the first backfill)'
+        description: 'Max matches listed per player and queue (use a higher value for the first backfill)'
         required: false
         default: '100'
+      backfill_days:
+        description: 'Days to look back for players never synced, 1-365 (empty = BACKFILL_DAYS variable or 30)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -39,4 +43,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           MAX_MATCHES_PER_PLAYER: ${{ inputs.max_matches_per_player || '100' }}
-          BACKFILL_DAYS: ${{ vars.BACKFILL_DAYS || '30' }}
+          BACKFILL_DAYS: ${{ inputs.backfill_days || vars.BACKFILL_DAYS || '30' }}

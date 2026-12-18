@@ -1,7 +1,5 @@
 import { useState } from 'react'
 
-import { ARAM_MAYHEM_LABEL } from '@toon/shared'
-
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { MatchHistoryRow } from '@/features/matches/components/MatchHistoryRow'
 import {
@@ -43,7 +41,7 @@ export function MatchHistory({
             Histórico de partidas
           </h2>
           <p className="card-subtitle" aria-live="polite">
-            {`Mostrando ${visible.length} de ${filtered.length} partidas de ${ARAM_MAYHEM_LABEL}`}
+            {`Mostrando ${visible.length} de ${filtered.length} partidas`}
           </p>
         </div>
         <SegmentedControl

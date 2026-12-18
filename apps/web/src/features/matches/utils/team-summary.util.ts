@@ -73,7 +73,7 @@ export function getPatch(gameVersion: string): string {
   return gameVersion.split('.').slice(0, 2).join('.')
 }
 
-/** Most augments any participant picked (ARAM: Mayhem gives the same number to everyone). */
+/** Most augments any participant picked (0 outside ARAM: Mayhem). */
 export function getAugmentsPerPlayer(match: Match): number {
   return Math.max(0, ...match.participants.map((participant) => participant.augmentIds.length))
 }

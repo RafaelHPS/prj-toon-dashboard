@@ -60,6 +60,7 @@ const PARTICIPATION_COLUMNS = [
   'item_ids',
   'augment_ids',
   'teammate_player_ids',
+  'queue_id',
 ].join(', ')
 
 const participantSchema = z
@@ -162,10 +163,12 @@ const participationSchema = z
     item_ids: z.array(z.number()),
     augment_ids: z.array(z.number()),
     teammate_player_ids: z.array(z.string()),
+    queue_id: z.number(),
   })
   .transform((row): FriendParticipation => ({
     matchId: row.match_id,
     riotMatchId: row.riot_match_id,
+    queueId: row.queue_id,
     gameStartAt: row.game_start_at,
     durationSeconds: row.game_duration_seconds,
     playerId: row.player_id,
@@ -186,7 +189,7 @@ const participationSchema = z
   }))
 
 /**
- * Every ARAM: Mayhem participation of the friends since a date, newest first.
+ * Every participation of the friends in a tracked queue since a date, newest first.
  * All group statistics are computed from these rows in `features/*\/utils`.
  */
 export async function fetchFriendParticipations(since: Date): Promise<FriendParticipation[]> {

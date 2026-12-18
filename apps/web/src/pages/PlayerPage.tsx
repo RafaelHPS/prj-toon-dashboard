@@ -1,10 +1,10 @@
 import { useParams } from 'react-router'
 
 import { Breadcrumbs } from '@/components/shared/Breadcrumbs'
-import { PeriodControl } from '@/components/shared/PeriodControl'
+import { StatsFilters } from '@/components/shared/StatsFilters'
 import { QueryState } from '@/components/ui/QueryState'
 import { StatTile } from '@/components/ui/StatTile'
-import { ROUTES, withPeriod } from '@/constants/routes.constants'
+import { ROUTES, withStatsFilters } from '@/constants/routes.constants'
 import { AugmentRarityCard } from '@/features/augments/components/AugmentRarityCard'
 import { PlayerChampionsTable } from '@/features/champions/components/PlayerChampionsTable'
 import { PartnersCard } from '@/features/formations/components/PartnersCard'
@@ -15,6 +15,7 @@ import { WeeklyResultsChart } from '@/features/players/components/WeeklyResultsC
 import { usePlayerProfile } from '@/features/players/hooks/usePlayerProfile'
 import { getPlayerName } from '@/features/players/utils/player-names.util'
 import { usePeriod } from '@/hooks/usePeriod'
+import { useQueueFilter } from '@/hooks/useQueueFilter'
 import NotFoundPage from '@/pages/NotFoundPage'
 import { formatDecimal, formatInteger, formatPercent } from '@/utils/format.util'
 
@@ -23,7 +24,8 @@ import type { PlayerProfile } from '@/features/players/hooks/usePlayerProfile'
 export default function PlayerPage(): React.JSX.Element {
   const { riotIdSlug } = useParams()
   const [period, setPeriod] = usePeriod()
-  const profile = usePlayerProfile(riotIdSlug, period)
+  const [queue, setQueue] = useQueueFilter()
+  const profile = usePlayerProfile(riotIdSlug, period, queue)
   const { player } = profile
 
   if (!profile.isLoading && !profile.error && !player) return <NotFoundPage />
@@ -38,7 +40,7 @@ export default function PlayerPage(): React.JSX.Element {
         <>
           <Breadcrumbs
             items={[
-              { label: 'Grupo', to: withPeriod(ROUTES.home, period) },
+              { label: 'Grupo', to: withStatsFilters(ROUTES.home, period, queue) },
               { label: `${player.gameName}#${player.tagLine}` },
             ]}
           />
@@ -52,7 +54,12 @@ export default function PlayerPage(): React.JSX.Element {
               rankPosition={profile.rankPosition}
               lastPlayedAt={profile.participations[0]?.gameStartAt}
             />
-            <PeriodControl value={period} onChange={setPeriod} />
+            <StatsFilters
+              period={period}
+              onPeriodChange={setPeriod}
+              queue={queue}
+              onQueueChange={setQueue}
+            />
           </section>
 
           <ProfileTiles profile={profile} />
@@ -60,7 +67,9 @@ export default function PlayerPage(): React.JSX.Element {
           <div className="columns">
             <div className="column-main">
               <WeeklyResultsChart weeks={profile.weeklyResults} />
-              <AugmentRarityCard summary={profile.augmentSummary} />
+              {profile.augmentSummary.knownPicks + profile.augmentSummary.unknownPicks > 0 && (
+                <AugmentRarityCard summary={profile.augmentSummary} />
+              )}
             </div>
             <div className="column-side">
               <PlayerChampionsTable champions={profile.champions} />
@@ -68,7 +77,7 @@ export default function PlayerPage(): React.JSX.Element {
                 playerName={player.gameName}
                 partners={profile.partners}
                 playersById={profile.playersById}
-                formationsPath={withPeriod(ROUTES.formations, period)}
+                formationsPath={withStatsFilters(ROUTES.formations, period, queue)}
               />
             </div>
           </div>

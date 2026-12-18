@@ -14,6 +14,7 @@ import { getHighlights } from '@/features/players/utils/highlights.util'
 import { buildLeaderboard } from '@/features/players/utils/leaderboard.util'
 
 import type { StatsPeriod } from '@/constants/period.constants'
+import type { QueueFilter } from '@/constants/queue-filter.constants'
 import type { Formation, FormationSize } from '@/features/formations/types'
 import type { GroupGame } from '@/features/matches/types'
 import type { Player } from '@/features/players/types'
@@ -37,11 +38,15 @@ export interface GroupDashboard {
   highlights: WeeklyHighlights
 }
 
-/** Everything the home page shows for a period, derived from the participations. */
-export function useGroupDashboard(period: StatsPeriod, sortBy: LeaderboardSort): GroupDashboard {
+/** Everything the home page shows for a period and queue, derived from the participations. */
+export function useGroupDashboard(
+  period: StatsPeriod,
+  queue: QueueFilter,
+  sortBy: LeaderboardSort,
+): GroupDashboard {
   const players = usePlayers()
-  const participations = useFriendParticipations(getPeriodStart(period))
-  const lastWeek = useFriendParticipations(getDaysAgoStart(HIGHLIGHT_DAYS))
+  const participations = useFriendParticipations(getPeriodStart(period), queue)
+  const lastWeek = useFriendParticipations(getDaysAgoStart(HIGHLIGHT_DAYS), queue)
 
   const queries = [players, participations, lastWeek]
   const isLoading = queries.some((query) => query.isLoading)

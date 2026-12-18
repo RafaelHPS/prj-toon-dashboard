@@ -1,4 +1,4 @@
-import { getQueueLabel } from '@toon/shared'
+import { getQueueLabel, isAramQueue } from '@toon/shared'
 
 import { ResultBadge } from '@/components/ui/ResultBadge'
 import {
@@ -19,8 +19,10 @@ interface MatchSummaryHeaderProps {
   teams: readonly TeamSummary[]
 }
 
-/** ARAM is always played on the Howling Abyss. */
-const MAP_NAME = 'Abismo Uivante'
+/** ARAM queues are played on the Howling Abyss, ranked on Summoner's Rift. */
+function getMapName(queueId: number): string {
+  return isAramQueue(queueId) ? 'Abismo Uivante' : 'Summoner’s Rift'
+}
 
 const GROUP_RESULT_TEXT = {
   WIN: 'Vitória do grupo',
@@ -32,6 +34,7 @@ export function MatchSummaryHeader({ match, teams }: MatchSummaryHeaderProps): R
   const groupResult = getGroupResult(match)
   const friendCount = teams.reduce((total, team) => total + team.friendCount, 0)
   const [blueTeam, redTeam] = teams
+  const augmentsPerPlayer = getAugmentsPerPlayer(match)
 
   return (
     <section aria-labelledby="h-match" className={cx('card', styles.card)}>
@@ -49,7 +52,7 @@ export function MatchSummaryHeader({ match, teams }: MatchSummaryHeaderProps): R
           {getQueueLabel(match.queueId)}
         </h1>
         <p className="muted num">
-          {`${formatDateTime(match.gameStartAt)} · duração ${formatDuration(match.durationSeconds)} · ${MAP_NAME} · patch ${getPatch(match.gameVersion)} · ${friendCount} ${friendCount === 1 ? 'amigo' : 'amigos'} na partida`}
+          {`${formatDateTime(match.gameStartAt)} · duração ${formatDuration(match.durationSeconds)} · ${getMapName(match.queueId)} · patch ${getPatch(match.gameVersion)} · ${friendCount} ${friendCount === 1 ? 'amigo' : 'amigos'} na partida`}
         </p>
       </div>
       {blueTeam && redTeam && (
@@ -78,12 +81,14 @@ export function MatchSummaryHeader({ match, teams }: MatchSummaryHeaderProps): R
                 {`${blueTeam.towerKills} × ${redTeam.towerKills}`}
               </dd>
             </div>
-            <div className={styles.tile}>
-              <dt className="label">Aumentos</dt>
-              <dd className={cx('num', styles.tileValue)}>
-                {getAugmentsPerPlayer(match)} <span className="muted">por jogador</span>
-              </dd>
-            </div>
+            {augmentsPerPlayer > 0 && (
+              <div className={styles.tile}>
+                <dt className="label">Aumentos</dt>
+                <dd className={cx('num', styles.tileValue)}>
+                  {augmentsPerPlayer} <span className="muted">por jogador</span>
+                </dd>
+              </div>
+            )}
           </dl>
         </>
       )}

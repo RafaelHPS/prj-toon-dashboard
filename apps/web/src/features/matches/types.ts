@@ -39,10 +39,11 @@ export interface Match {
   teams: MatchTeam[]
 }
 
-/** One tracked friend in one ARAM: Mayhem match (row of the `friend_participations` view). */
+/** One tracked friend in one tracked match (row of the `friend_participations` view). */
 export interface FriendParticipation {
   matchId: string
   riotMatchId: string
+  queueId: number
   gameStartAt: string
   durationSeconds: number
   playerId: string

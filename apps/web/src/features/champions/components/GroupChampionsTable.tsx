@@ -47,7 +47,7 @@ export function GroupChampionsTable({
           <h2 id="h-champions" className="section-title display">
             Campeões do grupo
           </h2>
-          <p className="card-subtitle">{`ARAM Desordem · campeões sorteados nas ${groupGameCount} partidas do grupo`}</p>
+          <p className="card-subtitle">{`Campeões usados nas ${groupGameCount} partidas do grupo`}</p>
         </div>
         <div className={styles.controls}>
           <div className={styles.field}>

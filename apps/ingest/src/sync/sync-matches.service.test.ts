@@ -142,19 +142,18 @@ describe('syncMatches', () => {
     )
   })
 
-  it('only lists ARAM: Mayhem matches', async () => {
+  it('lists ranked solo, ranked flex and ARAM, but never the private ARAM: Mayhem', async () => {
     const fakes = createFakes({ matchIdsByPuuid: { 'puuid-a': ['BR1_1'] } })
 
-    await syncMatches(
+    const result = await syncMatches(
       { ...fakes, logger: silentLogger },
       { players: [buildPlayer('a')], runStartedAt, settings },
     )
 
-    expect(fakes.riotApi.getMatchIds).toHaveBeenCalledWith(
-      'br1',
-      'puuid-a',
-      expect.objectContaining({ queue: 2400 }),
-    )
+    const queues = vi.mocked(fakes.riotApi.getMatchIds).mock.calls.map(([, , query]) => query.queue)
+    expect(queues).toEqual([420, 440, 450])
+    // The same id returned by several queue listings is still ingested once.
+    expect(result.matchesInserted).toBe(1)
   })
 })
 

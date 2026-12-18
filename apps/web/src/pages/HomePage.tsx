@@ -1,11 +1,11 @@
 import { useState } from 'react'
 
-import { PeriodControl } from '@/components/shared/PeriodControl'
+import { StatsFilters } from '@/components/shared/StatsFilters'
 import { QueryState } from '@/components/ui/QueryState'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { ARAM_MAYHEM_LABEL } from '@toon/shared'
 import { PERIOD_LABELS } from '@/constants/period.constants'
-import { ROUTES, withPeriod } from '@/constants/routes.constants'
+import { QUEUE_FILTER_LABELS } from '@/constants/queue-filter.constants'
+import { ROUTES, withStatsFilters } from '@/constants/routes.constants'
 import { BestFormationsCard } from '@/features/formations/components/BestFormationsCard'
 import { GroupMatchCard } from '@/features/matches/components/GroupMatchCard'
 import { GroupSummary } from '@/features/players/components/GroupSummary'
@@ -17,26 +17,34 @@ import {
   LeaderboardSort,
 } from '@/features/players/utils/leaderboard.util'
 import { usePeriod } from '@/hooks/usePeriod'
+import { useQueueFilter } from '@/hooks/useQueueFilter'
 import { cx } from '@/utils/class-names.util'
 
 export default function HomePage(): React.JSX.Element {
   const [period, setPeriod] = usePeriod()
+  const [queue, setQueue] = useQueueFilter()
+  const queueLabel = QUEUE_FILTER_LABELS[queue]
   const [sortBy, setSortBy] = useState<LeaderboardSort>(LeaderboardSort.WINS)
-  const dashboard = useGroupDashboard(period, sortBy)
+  const dashboard = useGroupDashboard(period, queue, sortBy)
 
   return (
     <>
       <section aria-labelledby="h-group" className="page-hero">
         <div>
-          <p className="label">{`Grupo · ${ARAM_MAYHEM_LABEL}`}</p>
+          <p className="label">{`Grupo · ${queueLabel}`}</p>
           <h1 id="h-group" className="page-title display">
             Toon Squad
           </h1>
           <p className="page-subtitle">
-            {`${dashboard.players.length} invocadores · servidor BR · estatísticas só de ${ARAM_MAYHEM_LABEL}`}
+            {`${dashboard.players.length} invocadores · servidor BR · Ranqueadas e ARAM`}
           </p>
         </div>
-        <PeriodControl value={period} onChange={setPeriod} />
+        <StatsFilters
+          period={period}
+          onPeriodChange={setPeriod}
+          queue={queue}
+          onQueueChange={setQueue}
+        />
       </section>
 
       <QueryState
@@ -58,7 +66,7 @@ export default function HomePage(): React.JSX.Element {
                 Ranking do grupo
               </h2>
               <p className="card-subtitle">
-                {`${ARAM_MAYHEM_LABEL} · mínimo de ${dashboard.minRankedGames} partidas · clique no nome para ver o perfil`}
+                {`${queueLabel} · mínimo de ${dashboard.minRankedGames} partidas · clique no nome para ver o perfil`}
               </p>
             </div>
             <SegmentedControl
@@ -100,7 +108,7 @@ export default function HomePage(): React.JSX.Element {
             <BestFormationsCard
               best={dashboard.bestFormations}
               playersById={dashboard.playersById}
-              formationsPath={withPeriod(ROUTES.formations, period)}
+              formationsPath={withStatsFilters(ROUTES.formations, period, queue)}
             />
             <HighlightsCard highlights={dashboard.highlights} playersById={dashboard.playersById} />
           </div>

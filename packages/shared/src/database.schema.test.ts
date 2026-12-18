@@ -115,6 +115,7 @@ const EXPECTED_COLUMNS = {
     item_ids: true,
     augment_ids: true,
     teammate_player_ids: true,
+    queue_id: true,
   } satisfies ColumnsOf<PublicSchema['Views']['friend_participations']['Row']>,
 }
 
@@ -139,9 +140,10 @@ interface ParticipantSeed {
 
 let db: PGlite
 
-const ARAM_MAYHEM_QUEUE_ID = 2400
+const ARAM_QUEUE_ID = 450
+const URF_QUEUE_ID = 900
 
-async function insertMatch(riotMatchId: string, queueId = ARAM_MAYHEM_QUEUE_ID): Promise<string> {
+async function insertMatch(riotMatchId: string, queueId = ARAM_QUEUE_ID): Promise<string> {
   const result = await db.query<{ id: string }>(
     `insert into public.matches (riot_match_id, platform_id, queue_id, game_mode, game_version,
        game_start_at, game_duration_seconds)
@@ -259,9 +261,29 @@ describe('stats views', () => {
     expect(byPlayer.get(alice)?.creep_score).toBe(210)
   })
 
+  it('includes ranked solo, ranked flex and ARAM, with the queue id', async () => {
+    const erin = await insertPlayer('Erin', 'puuid-erin')
+    for (const queueId of [420, 440, 450]) {
+      const matchId = await insertMatch(`BR1_Q${queueId}`, queueId)
+      await insertParticipant({
+        matchId,
+        playerId: erin,
+        puuid: 'puuid-erin',
+        teamId: 100,
+        isWin: true,
+      })
+    }
+
+    const { rows } = await db.query<{ queue_id: number }>(
+      'select queue_id from public.friend_participations where player_id = $1 order by queue_id',
+      [erin],
+    )
+    expect(rows.map((row) => row.queue_id)).toEqual([420, 440, 450])
+  })
+
   it('keeps other queues and remakes out of friend_participations', async () => {
     const dave = await insertPlayer('Dave', 'puuid-dave')
-    const rankedMatch = await insertMatch('BR1_RANKED', 420)
+    const rankedMatch = await insertMatch('BR1_URF', URF_QUEUE_ID)
     const remake = await insertMatch('BR1_REMAKE')
     await db.query('update public.matches set is_remake = true where id = $1', [remake])
     await insertParticipant({
@@ -307,7 +329,7 @@ describe('ingest_match function', () => {
   const matchPayload = {
     riot_match_id: 'BR1_RPC',
     platform_id: 'BR1',
-    queue_id: ARAM_MAYHEM_QUEUE_ID,
+    queue_id: ARAM_QUEUE_ID,
     game_mode: 'KIWI',
     game_version: '15.2.1',
     game_start_at: '2026-11-01T20:00:00.000Z',

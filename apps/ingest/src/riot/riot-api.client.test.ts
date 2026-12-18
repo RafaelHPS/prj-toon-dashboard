@@ -34,7 +34,7 @@ describe('RiotApiClient', () => {
     const { client, fetchFn } = createClient([jsonResponse(['BR1_1', 'BR1_2'])])
 
     const matchIds = await client.getMatchIds('br1', 'puuid-1', {
-      queue: 2400,
+      queue: 450,
       start: 0,
       count: 2,
       startTime: 10,
@@ -43,7 +43,7 @@ describe('RiotApiClient', () => {
     expect(matchIds).toEqual(['BR1_1', 'BR1_2'])
     const [url, init] = fetchFn.mock.calls[0]!
     expect(url).toBe(
-      'https://americas.api.riotgames.com/lol/match/v5/matches/by-puuid/puuid-1/ids?start=0&count=2&queue=2400&startTime=10',
+      'https://americas.api.riotgames.com/lol/match/v5/matches/by-puuid/puuid-1/ids?start=0&count=2&queue=450&startTime=10',
     )
     expect(init?.headers).toEqual({ 'X-Riot-Token': 'RGAPI-test' })
   })

@@ -14,6 +14,7 @@ import { WEEKLY_CHART_WEEKS, getWeeklyResults } from '@/features/players/utils/w
 import { summarizeParticipations } from '@/utils/stats.util'
 
 import type { StatsPeriod } from '@/constants/period.constants'
+import type { QueueFilter } from '@/constants/queue-filter.constants'
 import type { Augment } from '@/features/augments/types'
 import type { AugmentRaritySummary } from '@/features/augments/utils/augment-rarity.util'
 import type { ChampionStats } from '@/features/champions/utils/champion-stats.util'
@@ -47,13 +48,20 @@ export interface PlayerProfile {
   augmentSummary: AugmentRaritySummary
 }
 
-/** All data of the profile page for one friend and period. */
-export function usePlayerProfile(slug: string | undefined, period: StatsPeriod): PlayerProfile {
+/** All data of the profile page for one friend, period and queue. */
+export function usePlayerProfile(
+  slug: string | undefined,
+  period: StatsPeriod,
+  queue: QueueFilter,
+): PlayerProfile {
   const { player, isLoading: isPlayerLoading, error: playerError } = usePlayerBySlug(slug)
   const players = usePlayers()
-  const participations = useFriendParticipations(getPeriodStart(period))
+  const participations = useFriendParticipations(getPeriodStart(period), queue)
   // The weekly chart always covers the last 8 weeks, whatever the selected period.
-  const chartWindow = useFriendParticipations(getDaysAgoStart(WEEKLY_CHART_WEEKS * DAYS_PER_WEEK))
+  const chartWindow = useFriendParticipations(
+    getDaysAgoStart(WEEKLY_CHART_WEEKS * DAYS_PER_WEEK),
+    queue,
+  )
   const augmentsById = useAugments()
 
   const queries = [participations, chartWindow]

@@ -8,8 +8,6 @@ import {
   YAxis,
 } from 'recharts'
 
-import { ARAM_MAYHEM_LABEL } from '@toon/shared'
-
 import { cx } from '@/utils/class-names.util'
 import { formatShortDate } from '@/utils/format.util'
 
@@ -39,7 +37,7 @@ export function WeeklyResultsChart({ weeks }: WeeklyResultsChartProps): React.JS
           <h2 id="h-weekly" className="card-title display">
             Vitórias e derrotas por semana
           </h2>
-          <p className="card-subtitle">{`${ARAM_MAYHEM_LABEL} · últimas ${weeks.length} semanas`}</p>
+          <p className="card-subtitle">{`Últimas ${weeks.length} semanas`}</p>
         </div>
         <ul className={styles.legend} aria-hidden="true">
           <li>
