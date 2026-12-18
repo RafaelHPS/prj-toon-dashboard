@@ -1,20 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { QUERY_KEYS } from '@/constants/query-keys.constants'
-import { fetchMatchDetail, fetchRecentMatches } from '@/features/matches/services/matches.service'
+import {
+  fetchFriendParticipations,
+  fetchMatchDetail,
+} from '@/features/matches/services/matches.service'
 
-import type { Match } from '@/features/matches/types'
+import type { FriendParticipation, Match } from '@/features/matches/types'
 import type { UseQueryResult } from '@tanstack/react-query'
 
-export const RECENT_MATCHES_LIMIT = 20
-
-export function useRecentMatches(
-  playerId?: string,
-  limit: number = RECENT_MATCHES_LIMIT,
-): UseQueryResult<Match[]> {
+/** Participations since a date; callers pass day-aligned dates so the cache key is stable. */
+export function useFriendParticipations(since: Date): UseQueryResult<FriendParticipation[]> {
+  const sinceIso = since.toISOString()
   return useQuery({
-    queryKey: QUERY_KEYS.recentMatches(limit, playerId),
-    queryFn: () => fetchRecentMatches(playerId ? { limit, playerId } : { limit }),
+    queryKey: QUERY_KEYS.friendParticipations(sinceIso),
+    queryFn: () => fetchFriendParticipations(new Date(sinceIso)),
   })
 }
 

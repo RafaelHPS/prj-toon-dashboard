@@ -9,12 +9,11 @@ export type {
   ViewRow,
 } from './database.types'
 export {
-  QUEUE_GROUP_LABELS,
-  QUEUE_LABELS,
-  QueueGroup,
-  getQueueGroup,
+  ARAM_MAYHEM_LABEL,
+  ARAM_MAYHEM_QUEUE_ID,
+  OTHER_QUEUE_LABEL,
   getQueueLabel,
-  isQueueInGroup,
+  isAramMayhem,
 } from './queue.constants'
 export { formatRiotId, fromRiotIdSlug, parseRiotId, toRiotIdSlug } from './riot-id.util'
 export type { RiotId } from './riot-id.util'

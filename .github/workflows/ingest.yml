@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7 # v6.0.3+ is required for SHA-256 repositories
 
       - uses: actions/setup-node@v4
         with:

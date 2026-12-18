@@ -10,7 +10,8 @@ import styles from './AppHeader.module.css'
 
 const NAV_ITEMS = [
   { to: ROUTES.home, label: 'Grupo', end: true },
-  { to: ROUTES.champions, label: 'Campeões e Duplas', end: false },
+  { to: ROUTES.players, label: 'Jogadores', end: false },
+  { to: ROUTES.formations, label: 'Formações e Campeões', end: false },
 ] as const
 
 export function AppHeader(): React.JSX.Element {

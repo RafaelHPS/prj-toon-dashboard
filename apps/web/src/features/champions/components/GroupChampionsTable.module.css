@@ -1,21 +1,3 @@
-.card {
-  overflow: hidden;
-}
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-5);
-}
-
-.small {
-  margin-top: var(--space-1);
-  font-size: 13px;
-}
-
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -36,16 +18,6 @@
 
 .field input::placeholder {
   color: var(--color-text-subtle);
-}
-
-.cell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.strong {
-  font-weight: 600;
 }
 
 .chips {
@@ -72,4 +44,8 @@
 .chip:hover {
   border-color: var(--color-gold);
   color: var(--color-gold-strong);
+}
+
+.performance {
+  font-size: 13px;
 }

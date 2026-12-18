@@ -10,7 +10,8 @@ import { ROUTES } from '@/constants/routes.constants'
 const HomePage = lazy(() => import('@/pages/HomePage'))
 const PlayerPage = lazy(() => import('@/pages/PlayerPage'))
 const MatchPage = lazy(() => import('@/pages/MatchPage'))
-const ChampionsPage = lazy(() => import('@/pages/ChampionsPage'))
+const PlayersPage = lazy(() => import('@/pages/PlayersPage'))
+const FormationsPage = lazy(() => import('@/pages/FormationsPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 const queryClient = new QueryClient({
@@ -25,9 +26,10 @@ const router = createBrowserRouter(
       element: <AppLayout />,
       children: [
         { path: ROUTES.home, element: <HomePage /> },
+        { path: ROUTES.players, element: <PlayersPage /> },
         { path: ROUTES.player, element: <PlayerPage /> },
         { path: ROUTES.match, element: <MatchPage /> },
-        { path: ROUTES.champions, element: <ChampionsPage /> },
+        { path: ROUTES.formations, element: <FormationsPage /> },
         { path: '*', element: <NotFoundPage /> },
       ],
     },

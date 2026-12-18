@@ -1,0 +1,52 @@
+name: Add player
+
+# Registers a friend in the tracked group without a local .env: run it from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      riot_id:
+        description: 'Riot ID as GameName#TAG (e.g. Bigode#BR001)'
+        required: true
+        type: string
+      platform:
+        description: 'Server (platform routing value)'
+        required: true
+        default: br1
+        type: choice
+        options:
+          - br1
+          - la1
+          - la2
+          - na1
+
+permissions:
+  contents: read
+
+concurrency:
+  # Shares the group with the ingestion so both never write at the same time.
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  add-player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7 # v6.0.3+ is required for SHA-256 repositories
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      # Inputs go through env vars, never interpolated into the script (avoids shell injection).
+      - name: Add player
+        run: npm run players:add -w @toon/ingest -- "$RIOT_ID" "$PLATFORM"
+        env:
+          RIOT_ID: ${{ inputs.riot_id }}
+          PLATFORM: ${{ inputs.platform }}
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

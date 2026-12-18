@@ -1,7 +1,11 @@
 import { getQueueLabel } from '@toon/shared'
 
 import { ResultBadge } from '@/components/ui/ResultBadge'
-import { getFriendParticipants, getGroupResult } from '@/features/matches/utils/match-insights.util'
+import {
+  getAugmentsPerPlayer,
+  getGroupResult,
+  getPatch,
+} from '@/features/matches/utils/team-summary.util'
 import { cx } from '@/utils/class-names.util'
 import { formatCompactNumber, formatDateTime, formatDuration } from '@/utils/format.util'
 
@@ -15,24 +19,37 @@ interface MatchSummaryHeaderProps {
   teams: readonly TeamSummary[]
 }
 
+/** ARAM is always played on the Howling Abyss. */
+const MAP_NAME = 'Abismo Uivante'
+
+const GROUP_RESULT_TEXT = {
+  WIN: 'Vitória do grupo',
+  LOSS: 'Derrota do grupo',
+  SPLIT: 'Grupo dividido',
+} as const
+
 export function MatchSummaryHeader({ match, teams }: MatchSummaryHeaderProps): React.JSX.Element {
-  const isGroupWin = getGroupResult(match)
-  const friendCount = getFriendParticipants(match).length
+  const groupResult = getGroupResult(match)
+  const friendCount = teams.reduce((total, team) => total + team.friendCount, 0)
   const [blueTeam, redTeam] = teams
 
   return (
     <section aria-labelledby="h-match" className={cx('card', styles.card)}>
       <div className={styles.title}>
-        <ResultBadge
-          isWin={isGroupWin}
-          isRemake={match.isRemake}
-          text={isGroupWin ? 'Vitória do grupo' : 'Derrota do grupo'}
-        />
+        {groupResult === 'SPLIT' ? (
+          <span className={styles.split}>{GROUP_RESULT_TEXT.SPLIT}</span>
+        ) : (
+          <ResultBadge
+            isWin={groupResult === 'WIN'}
+            isRemake={match.isRemake}
+            text={GROUP_RESULT_TEXT[groupResult]}
+          />
+        )}
         <h1 id="h-match" className={cx('display', styles.heading)}>
           {getQueueLabel(match.queueId)}
         </h1>
         <p className="muted num">
-          {`${formatDateTime(match.gameStartAt)} · duração ${formatDuration(match.durationSeconds)} · ${friendCount} ${friendCount === 1 ? 'amigo' : 'amigos'} na partida`}
+          {`${formatDateTime(match.gameStartAt)} · duração ${formatDuration(match.durationSeconds)} · ${MAP_NAME} · patch ${getPatch(match.gameVersion)} · ${friendCount} ${friendCount === 1 ? 'amigo' : 'amigos'} na partida`}
         </p>
       </div>
       {blueTeam && redTeam && (
@@ -52,14 +69,19 @@ export function MatchSummaryHeader({ match, teams }: MatchSummaryHeaderProps): R
             <div className={styles.tile}>
               <dt className="label">Ouro</dt>
               <dd className={cx('num', styles.tileValue)}>
-                {formatCompactNumber(blueTeam.goldEarned)}{' '}
-                <span className="subtle">× {formatCompactNumber(redTeam.goldEarned)}</span>
+                {`${formatCompactNumber(blueTeam.goldEarned)} × ${formatCompactNumber(redTeam.goldEarned)}`}
               </dd>
             </div>
             <div className={styles.tile}>
-              <dt className="label">Assistências</dt>
+              <dt className="label">Torres</dt>
               <dd className={cx('num', styles.tileValue)}>
-                {blueTeam.assists} <span className="subtle">× {redTeam.assists}</span>
+                {`${blueTeam.towerKills} × ${redTeam.towerKills}`}
+              </dd>
+            </div>
+            <div className={styles.tile}>
+              <dt className="label">Aumentos</dt>
+              <dd className={cx('num', styles.tileValue)}>
+                {getAugmentsPerPlayer(match)} <span className="muted">por jogador</span>
               </dd>
             </div>
           </dl>

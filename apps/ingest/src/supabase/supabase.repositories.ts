@@ -4,7 +4,6 @@ import type { AdminClient } from '@ingest/supabase/supabase-admin.client'
 import type {
   MatchesRepository,
   PlayersRepository,
-  RankedRepository,
   SyncRunsRepository,
 } from '@ingest/supabase/repositories.types'
 
@@ -59,10 +58,11 @@ export function createMatchesRepository(client: AdminClient): MatchesRepository 
       }
       return existing
     },
-    async ingestMatch({ match, participants }) {
+    async ingestMatch({ match, participants, teams }) {
       const { error } = await client.rpc('ingest_match', {
         p_match: match,
         p_participants: participants,
+        p_teams: teams,
       })
       assertNoError(error, `ingest match ${match.riot_match_id}`)
     },
@@ -70,38 +70,6 @@ export function createMatchesRepository(client: AdminClient): MatchesRepository 
       const { data, error } = await client.rpc('link_participants_to_players')
       assertNoError(error, 'link participants')
       return data ?? 0
-    },
-  }
-}
-
-/** Supabase-backed implementation of the ranked snapshots repository. */
-export function createRankedRepository(client: AdminClient): RankedRepository {
-  return {
-    async findLatestByPlayer(playerId) {
-      const { data, error } = await client
-        .from('player_current_ranks')
-        .select('queue_type, tier, rank, league_points, wins, losses')
-        .eq('player_id', playerId)
-      assertNoError(error, 'find latest ranked snapshots')
-      return (data ?? []).flatMap((row) => {
-        const { queue_type, tier, rank, league_points, wins, losses } = row
-        if (queue_type === null || tier === null || rank === null) return []
-        return [
-          {
-            queue_type,
-            tier,
-            rank,
-            league_points: league_points ?? 0,
-            wins: wins ?? 0,
-            losses: losses ?? 0,
-          },
-        ]
-      })
-    },
-    async insertMany(snapshots) {
-      if (snapshots.length === 0) return
-      const { error } = await client.from('ranked_snapshots').insert(snapshots)
-      assertNoError(error, 'insert ranked snapshots')
     },
   }
 }

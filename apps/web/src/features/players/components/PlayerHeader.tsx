@@ -8,35 +8,36 @@ import type { Player } from '@/features/players/types'
 
 interface PlayerHeaderProps {
   player: Player
-  tier: string | undefined
-  lastPlayedAt: string | null
-  mainChampionName: string | undefined
+  /** 1-based position in the group ranking, undefined when below the minimum of games. */
+  rankPosition: number | undefined
+  lastPlayedAt: string | undefined
 }
 
 export function PlayerHeader({
   player,
-  tier,
+  rankPosition,
   lastPlayedAt,
-  mainChampionName,
 }: PlayerHeaderProps): React.JSX.Element {
   const details = [
     player.summonerLevel !== null ? `Nível ${player.summonerLevel}` : null,
-    lastPlayedAt ? `última partida ${formatRelativeTime(lastPlayedAt)}` : null,
-    mainChampionName ? `principal: ${mainChampionName}` : null,
+    rankPosition !== undefined ? `${rankPosition}º no ranking do grupo` : 'fora do ranking',
+    lastPlayedAt ? `última partida ${formatRelativeTime(lastPlayedAt)}` : 'sem partidas no período',
   ].filter(Boolean)
 
   return (
-    <section aria-labelledby="h-player" className={styles.header}>
+    <div className={styles.header}>
       <div className={styles.avatar}>
         <ProfileAvatar
           gameName={player.gameName}
           profileIconId={player.profileIconId}
-          tier={tier}
           size={80}
           shape="rounded"
+          isHighlighted
         />
         {player.summonerLevel !== null && (
-          <span className={cx('num', styles.level)}>{player.summonerLevel}</span>
+          <span className={cx('num', styles.level)} aria-hidden="true">
+            {player.summonerLevel}
+          </span>
         )}
       </div>
       <div className={styles.text}>
@@ -46,6 +47,6 @@ export function PlayerHeader({
         </h1>
         <p className="muted">{details.join(' · ')}</p>
       </div>
-    </section>
+    </div>
   )
 }

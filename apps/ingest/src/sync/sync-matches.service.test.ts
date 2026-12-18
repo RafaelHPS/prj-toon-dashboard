@@ -44,7 +44,6 @@ function createFakes({
     getAccountByRiotId: vi.fn(),
     getAccountByPuuid: vi.fn(),
     getSummonerByPuuid: vi.fn(),
-    getLeagueEntriesByPuuid: vi.fn(),
     getMatchIds: vi.fn((_platform: string, puuid: string) =>
       Promise.resolve(matchIdsByPuuid[puuid] ?? []),
     ),
@@ -140,6 +139,21 @@ describe('syncMatches', () => {
       'br1',
       'puuid-a',
       expect.objectContaining({ start: 100, count: 50 }),
+    )
+  })
+
+  it('only lists ARAM: Mayhem matches', async () => {
+    const fakes = createFakes({ matchIdsByPuuid: { 'puuid-a': ['BR1_1'] } })
+
+    await syncMatches(
+      { ...fakes, logger: silentLogger },
+      { players: [buildPlayer('a')], runStartedAt, settings },
+    )
+
+    expect(fakes.riotApi.getMatchIds).toHaveBeenCalledWith(
+      'br1',
+      'puuid-a',
+      expect.objectContaining({ queue: 2400 }),
     )
   })
 })

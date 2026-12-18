@@ -31,3 +31,28 @@
   font-size: 12px;
   line-height: 18px;
 }
+
+/* Signature follows the Bigoddev design system: monochrome logo (≥ 32px) + lowercase wordmark. */
+.signature {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.logo {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.wordmark {
+  font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.dev {
+  color: #e6a24a; /* Bigoddev "brand" caramel, ~8.5:1 on the footer background */
+}

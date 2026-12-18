@@ -6,7 +6,6 @@ import { createAdminClient } from '@ingest/supabase/supabase-admin.client'
 import {
   createMatchesRepository,
   createPlayersRepository,
-  createRankedRepository,
   createSyncRunsRepository,
 } from '@ingest/supabase/supabase.repositories'
 
@@ -32,7 +31,6 @@ export function composeDependencies(): Composition {
       }),
       playersRepository: createPlayersRepository(supabase),
       matchesRepository: createMatchesRepository(supabase),
-      rankedRepository: createRankedRepository(supabase),
       syncRunsRepository: createSyncRunsRepository(supabase),
       logger: createLogger(config.LOG_LEVEL),
     },

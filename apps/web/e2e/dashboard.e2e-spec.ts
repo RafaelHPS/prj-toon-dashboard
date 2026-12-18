@@ -19,25 +19,44 @@ async function expectNoAccessibilityViolations(page: Page): Promise<void> {
 }
 
 test.describe('group dashboard', () => {
-  test('shows the ranking and filters by queue', async ({ page }) => {
+  test('shows the ranking, sorts it and switches the period', async ({ page }) => {
     await page.goto('./')
 
     await expect(page.getByRole('heading', { level: 1, name: 'Toon Squad' })).toBeVisible()
-    const ranking = page.getByRole('table', { name: 'Ranking do grupo ordenado por elo' })
-    await expect(ranking.getByRole('row')).toHaveCount(7)
+    await expect(
+      page.getByRole('table', { name: 'Ranking do grupo, 30 dias, ordenado por Vitórias' }),
+    ).toBeVisible()
 
-    await page.getByRole('group', { name: 'Fila' }).getByRole('button', { name: 'ARAM' }).click()
-    await expect(page.getByRole('button', { name: 'ARAM' })).toHaveAttribute('aria-pressed', 'true')
+    await page
+      .getByRole('group', { name: 'Ordenar ranking por' })
+      .getByRole('button', { name: 'KDA' })
+      .click()
+    await expect(page.getByRole('table', { name: /ordenado por KDA$/ })).toBeVisible()
+
+    await page
+      .getByRole('group', { name: 'Período' })
+      .getByRole('button', { name: '7 dias' })
+      .click()
+    await expect(page).toHaveURL(/periodo=7d/)
 
     await expectNoAccessibilityViolations(page)
   })
 
-  test('navigates home → player → match', async ({ page }) => {
+  test('navigates players → profile → match', async ({ page }) => {
     await page.goto('./')
-    await page.getByRole('link', { name: 'Kaizen', exact: true }).first().click()
+    await page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Jogadores' })
+      .click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Jogadores' })).toBeVisible()
+    await expectNoAccessibilityViolations(page)
 
+    await page
+      .getByRole('link', { name: /Kaizen/ })
+      .first()
+      .click()
     await expect(page.getByRole('heading', { level: 1, name: /Kaizen/ })).toBeVisible()
-    await expect(page.getByText('Ranqueada Solo/Duo').first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Resumo do jogador' })).toBeVisible()
     await expectNoAccessibilityViolations(page)
 
     await page
@@ -45,21 +64,24 @@ test.describe('group dashboard', () => {
       .first()
       .click()
     await expect(page.getByRole('region', { name: /^Time Azul,/ })).toBeVisible()
-    await expect(page.getByText('Amigo').first()).toBeVisible()
     await expectNoAccessibilityViolations(page)
   })
 
-  test('champions and duos page is accessible', async ({ page }) => {
-    await page.goto('./champions')
+  test('formations and champions page is accessible', async ({ page }) => {
+    await page.goto('./formations')
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Campeões e Duplas' })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Formações e Campeões' }),
+    ).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Matriz de duplas' })).toBeVisible()
+
     await page.getByRole('searchbox', { name: 'Buscar campeão' }).fill('ahri')
     await expect(page.getByRole('row', { name: /Ahri/ })).toBeVisible()
     await expectNoAccessibilityViolations(page)
   })
 
   test('deep links work and unknown routes show 404', async ({ page }) => {
-    await page.goto('./players/Lumi-BR1')
+    await page.goto('./players/Lumi-BR1?periodo=temporada')
     await expect(page.getByRole('heading', { level: 1, name: /Lumi/ })).toBeVisible()
 
     await page.goto('./players/Ninguem-BR1')

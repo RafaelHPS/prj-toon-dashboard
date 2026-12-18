@@ -1,7 +1,8 @@
 # Toon Dashboard
 
-Dashboard de estatísticas de League of Legends de um grupo de amigos: ranking por elo, histórico de
-PDL, campeões mais jogados, placar de cada partida e sinergia de duplas.
+Dashboard de estatísticas de **ARAM Desordem** (ARAM: Mayhem, fila `2400`) de um grupo de amigos: ranking do
+grupo, perfil de cada jogador, placar de cada partida com aumentos, formações que mais vencem (da dupla ao
+quinteto) e campeões do grupo.
 
 Os dados vêm da **API da Riot**, são gravados no **Supabase** por um job agendado no **GitHub Actions**
 e o site estático é publicado no **GitHub Pages**. Tudo em **TypeScript** estrito, seguindo o guia
@@ -13,7 +14,7 @@ e o site estático é publicado no **GitHub Pages**. Tudo em **TypeScript** estr
 
 ```mermaid
 flowchart LR
-  riot[Riot API<br/>account-v1 · match-v5<br/>league-v4 · summoner-v4]
+  riot[Riot API<br/>account-v1 · match-v5<br/>summoner-v4]
   gha[GitHub Actions<br/>cron a cada 6 h]
   ingest[apps/ingest<br/>Node + TypeScript]
   db[(Supabase Postgres<br/>tabelas + views + RLS)]
@@ -29,15 +30,29 @@ flowchart LR
   web -- build estático --> pages
 ```
 
-| Decisão                                                           | Por quê                                                                                                                |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Coleta em **GitHub Actions** (não no navegador)                   | A `RIOT_API_KEY` e a chave secreta do Supabase nunca chegam ao bundle. Ficam só em GitHub Secrets.                     |
-| Site lê com a chave **anon/publishable**                          | Ela é pública por design. **RLS** libera apenas `SELECT`, e escrita é negada para `anon`, o que os testes comprovam.   |
-| `postgrest-js` em vez de `supabase-js` no front                   | O site só lê dados: evitar auth/realtime/storage reduziu o bundle principal de 666 kB para 465 kB.                     |
-| Views com **somas** em vez de médias                              | KDA e taxa de vitória de qualquer filtro de fila são calculados corretamente (soma ÷ soma), em funções puras testadas. |
-| RPC `ingest_match` transacional                                   | Partida e participantes entram juntos, então nunca fica uma partida "órfã" que o worker pularia para sempre.           |
-| Cursor `last_synced_at` só avança se a execução inteira deu certo | Falhas são refeitas na próxima execução, de forma idempotente (dedupe por `riot_match_id`).                            |
-| Rate limiter com janela deslizante dupla                          | Respeita 20 req/1 s **e** 100 req/2 min, além de retry com `Retry-After` em 429/5xx.                                   |
+| Decisão                                                           | Por quê                                                                                                                 |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Coleta em **GitHub Actions** (não no navegador)                   | A `RIOT_API_KEY` e a chave secreta do Supabase nunca chegam ao bundle. Ficam só em GitHub Secrets.                      |
+| Site lê com a chave **anon/publishable**                          | Ela é pública por design. **RLS** libera apenas `SELECT`, e escrita é negada para `anon`, o que os testes comprovam.    |
+| `postgrest-js` em vez de `supabase-js` no front                   | O site só lê dados: evitar auth/realtime/storage reduziu o bundle principal de 666 kB para 465 kB.                      |
+| Um único read model: a view `friend_participations`               | O front agrega tudo (ranking, formações, campeões, período) em funções puras testadas, com KDA e taxa como soma ÷ soma. |
+| RPC `ingest_match` transacional                                   | Partida e participantes entram juntos, então nunca fica uma partida "órfã" que o worker pularia para sempre.            |
+| Cursor `last_synced_at` só avança se a execução inteira deu certo | Falhas são refeitas na próxima execução, de forma idempotente (dedupe por `riot_match_id`).                             |
+| Rate limiter com janela deslizante dupla                          | Respeita 20 req/1 s **e** 100 req/2 min, além de retry com `Retry-After` em 429/5xx.                                    |
+
+## Escopo e decisões de produto
+
+- **Só ARAM Desordem.** A coleta pede ao match-v5 apenas `queue=2400`. O id foi confirmado na
+  [lista oficial de filas](https://static.developer.riotgames.com/docs/lol/queues.json) ("ARAM: Mayhem").
+  Não há elo/PDL: essa fila não é ranqueada.
+- **Período**: 7 dias, 30 dias (padrão) ou Temporada, guardado na URL (`?periodo=7d|30d|temporada`).
+  "Temporada" é o **ano civil** (desde 1º de janeiro), uma decisão do projeto.
+- **Formações**: partidas em que todos os amigos estavam no mesmo time. Os mínimos para entrar no ranking são
+  15 jogos (dupla), 8 (trio), 5 (quarteto) e 3 (quinteto). "Melhor parceiro" exige 5 jogos juntos.
+- **Aumentos**: o worker grava os ids de `playerAugment1..6` do match-v5. Esses nomes de campo vêm do modo
+  Arena e **ainda não foram confirmados para o ARAM Desordem** numa partida real. O catálogo (`augments`:
+  nome, raridade Prata/Ouro/Prismático, ícone) **ainda não tem fonte oficial definida**, então a tabela começa
+  vazia e o site mostra os aumentos sem raridade até ela ser preenchida.
 
 ## Estrutura
 
@@ -47,7 +62,7 @@ apps/
   web/         SPA React (pages, components/ui|shared, features/*, services, hooks, utils)
     e2e/       Playwright + axe e um mock do PostgREST com dados fictícios
 packages/
-  shared/      tipos do banco, constantes de fila, utilitários de Riot ID
+  shared/      tipos do banco, constante da fila 2400, utilitários de Riot ID
 supabase/
   migrations/  schema, views, RLS/grants e a RPC de ingestão
 .github/workflows/
@@ -93,7 +108,9 @@ npm run dev
    - Secrets: `RIOT_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
    - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e, opcionalmente, `VITE_BASE_PATH` e `BACKFILL_DAYS`
 4. **GitHub → Settings → Pages → Source: GitHub Actions**.
-5. Rode o workflow **Ingest matches** manualmente uma vez (dá para aumentar `max_matches_per_player` no backfill).
+5. Cadastre os amigos pelo workflow **Add player** (Actions → Add player → Run workflow, um Riot ID por execução).
+   Ele usa os mesmos secrets, então não precisa de `.env` local.
+6. Rode o workflow **Ingest matches** manualmente uma vez (dá para aumentar `max_matches_per_player` no backfill).
 
 > Workflows agendados do GitHub são pausados após 60 dias sem atividade no repositório.
 
@@ -106,8 +123,11 @@ npm test              # Vitest: utils, mappers, rate limiter, componentes e migr
 npm run test:e2e -w @toon/web   # Playwright + axe (WCAG 2.2 AA), desktop e mobile
 ```
 
+Para usar um Chromium já instalado nos e2e: `PW_EXECUTABLE_PATH=/caminho/do/chromium npm run test:e2e -w @toon/web`.
+
 - Os testes de banco aplicam as migrations num Postgres embutido (**PGlite**) e verificam colunas × tipos,
-  views, a RPC idempotente e que a role `anon` **não** consegue escrever.
+  a view `friend_participations` (só fila 2400, sem remakes, colegas de time), a RPC idempotente (partida,
+  participantes, times e aumentos) e que a role `anon` **não** consegue escrever.
 - Os testes E2E rodam contra o **build de produção** e falham em qualquer violação de acessibilidade.
   Eles já pegaram um bug real: textos `sr-only` alargavam a página no celular.
 - Husky + lint-staged + commitlint (Conventional Commits) no pre-commit.

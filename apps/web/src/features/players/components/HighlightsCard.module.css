@@ -1,8 +1,7 @@
 .card {
   display: flex;
-  flex: 1 1 320px;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   padding: var(--space-5);
 }
 
@@ -21,8 +20,4 @@
 
 .value {
   text-align: right;
-}
-
-.action {
-  justify-content: center;
 }

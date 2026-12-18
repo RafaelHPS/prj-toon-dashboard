@@ -42,17 +42,10 @@
   --color-friend-tint: rgb(227 179 65 / 8%);
   --color-friend-tag: rgb(227 179 65 / 16%);
 
-  /* Tiers (names match the Riot API `tier` field) */
-  --tier-iron: #8a8f98;
-  --tier-bronze: #b87a4b;
-  --tier-silver: #a9b4c2;
-  --tier-gold: #e3b341;
-  --tier-platinum: #4fd1c1;
-  --tier-emerald: #3fd18a;
-  --tier-diamond: #7fb2ff;
-  --tier-master: #b57bff;
-  --tier-grandmaster: #ff6b6b;
-  --tier-challenger: #f2cb63;
+  /* Augment rarity (ARAM: Mayhem) */
+  --augment-silver: #a9b4c2;
+  --augment-gold: #e3b341;
+  --augment-prismatic: #c9a6ff;
 
   /* Typography */
   --font-display: 'Chakra Petch', Inter, sans-serif;

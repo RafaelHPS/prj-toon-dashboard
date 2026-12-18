@@ -4,26 +4,19 @@ import type {
   MatchesRepository,
   PlayerRecord,
   PlayersRepository,
-  RankedRepository,
   SyncRunsRepository,
 } from '@ingest/supabase/repositories.types'
 
 /** The Riot client surface used by the sync services (lets tests pass a fake). */
 export type RiotApi = Pick<
   RiotApiClient,
-  | 'getAccountByRiotId'
-  | 'getAccountByPuuid'
-  | 'getSummonerByPuuid'
-  | 'getLeagueEntriesByPuuid'
-  | 'getMatchIds'
-  | 'getMatch'
+  'getAccountByRiotId' | 'getAccountByPuuid' | 'getSummonerByPuuid' | 'getMatchIds' | 'getMatch'
 >
 
 export interface SyncDependencies {
   riotApi: RiotApi
   playersRepository: PlayersRepository
   matchesRepository: MatchesRepository
-  rankedRepository: RankedRepository
   syncRunsRepository: SyncRunsRepository
   logger: Logger
 }

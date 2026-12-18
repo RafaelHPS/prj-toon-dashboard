@@ -1,61 +1,66 @@
 import { describe, expect, it } from 'vitest'
 
-import { summarizeBy, summarizeStats, sumStatTotals } from '@/utils/stats.util'
+import { buildParticipation } from '@/test/factories'
+import { groupBy, summarizeParticipations, summarizeStats } from '@/utils/stats.util'
 
-const soloQueue = {
-  queueId: 420,
-  games: 10,
-  wins: 6,
-  kills: 50,
-  deaths: 30,
-  assists: 70,
-  creepScore: 1_800,
-  durationSeconds: 18_000,
-}
-const aram = {
-  queueId: 450,
-  games: 10,
-  wins: 4,
-  kills: 100,
-  deaths: 90,
-  assists: 200,
-  creepScore: 400,
-  durationSeconds: 12_000,
-}
+describe('summarizeParticipations', () => {
+  it('derives win rate, KDA and damage per minute from summed counters', () => {
+    const summary = summarizeParticipations([
+      buildParticipation({
+        isWin: true,
+        kills: 10,
+        deaths: 2,
+        assists: 10,
+        damageToChampions: 30_000,
+        durationSeconds: 1_200,
+      }),
+      buildParticipation({
+        isWin: false,
+        kills: 0,
+        deaths: 8,
+        assists: 0,
+        damageToChampions: 18_000,
+        durationSeconds: 1_200,
+      }),
+    ])
 
-describe('summarizeStats', () => {
-  it('derives win rate, KDA and CS per minute from totals', () => {
-    const summary = summarizeStats(soloQueue)
-    expect(summary.losses).toBe(4)
-    expect(summary.winRate).toBe(0.6)
-    expect(summary.kda).toBe(4)
-    expect(summary.creepScorePerMinute).toBe(6)
+    expect(summary).toMatchObject({ games: 2, wins: 1, losses: 1, winRate: 0.5 })
+    // (10 + 0 + 10 + 0) / (2 + 8): a sum of counters, not an average of per-game KDAs.
+    expect(summary.kda).toBe(2)
+    expect(summary.damagePerMinute).toBe(1_200)
+    expect(summary.averageKills).toBe(5)
   })
 
-  it('uses deaths = 1 for deathless records instead of Infinity', () => {
-    expect(summarizeStats({ ...soloQueue, deaths: 0 }).kda).toBe(120)
-  })
-
-  it('returns zeros for players without games', () => {
-    expect(summarizeStats(sumStatTotals([]))).toMatchObject({
+  it('returns zeros without games', () => {
+    expect(summarizeParticipations([])).toMatchObject({
+      games: 0,
       winRate: 0,
       kda: 0,
-      creepScorePerMinute: 0,
+      damagePerMinute: 0,
     })
+  })
+
+  it('uses max(deaths, 1) for a deathless game', () => {
+    expect(
+      summarizeStats({
+        games: 1,
+        wins: 1,
+        kills: 4,
+        deaths: 0,
+        assists: 6,
+        damageToChampions: 0,
+        durationSeconds: 60,
+      }).kda,
+    ).toBe(10)
   })
 })
 
-describe('aggregation across queues', () => {
-  it('sums counters before computing ratios (not an average of ratios)', () => {
-    const summary = summarizeStats(sumStatTotals([soloQueue, aram]))
-    expect(summary.games).toBe(20)
-    expect(summary.winRate).toBe(0.5)
-    expect(summary.kda).toBeCloseTo((150 + 270) / 120)
-  })
-
-  it('groups rows by key', () => {
-    const byQueue = summarizeBy([soloQueue, aram], (row) => row.queueId)
-    expect(byQueue.get(420)?.winRate).toBe(0.6)
-    expect(byQueue.get(450)?.winRate).toBe(0.4)
+describe('groupBy', () => {
+  it('groups keeping insertion order', () => {
+    const groups = groupBy(['ab', 'b', 'ac'], (value) => value[0])
+    expect([...groups]).toEqual([
+      ['a', ['ab', 'ac']],
+      ['b', ['b']],
+    ])
   })
 })

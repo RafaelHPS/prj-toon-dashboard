@@ -11,3 +11,12 @@
   display: block;
   height: 100%;
 }
+
+.split {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-bottom: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}

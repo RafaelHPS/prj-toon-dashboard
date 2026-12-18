@@ -1,102 +1,78 @@
 import { useMemo } from 'react'
 
-import { QueueGroup, isQueueInGroup } from '@toon/shared'
-
-import { useChampionStats } from '@/features/champions/hooks/useChampionStats'
-import { useDuoStats } from '@/features/duos/hooks/useDuoStats'
-import { summarizeDuos } from '@/features/duos/utils/duo-summary.util'
-import { useRecentMatches } from '@/features/matches/hooks/useMatches'
+import { MIN_RANKED_GAMES, getDaysAgoStart, getPeriodStart } from '@/constants/period.constants'
 import {
-  getMaxKillsRecord,
-  getRecentForm,
-  getTogetherStats,
-} from '@/features/matches/utils/match-insights.util'
-import {
-  useCurrentRanks,
-  usePlayerQueueStats,
-  usePlayers,
-} from '@/features/players/hooks/usePlayers'
+  FORMATION_SIZES,
+  buildFormations,
+  getBestFormation,
+} from '@/features/formations/utils/formations.util'
+import { useFriendParticipations } from '@/features/matches/hooks/useMatches'
+import { toGroupGames } from '@/features/matches/utils/group-games.util'
+import { usePlayers } from '@/features/players/hooks/usePlayers'
+import { summarizeGroup } from '@/features/players/utils/group-summary.util'
+import { getHighlights } from '@/features/players/utils/highlights.util'
 import { buildLeaderboard } from '@/features/players/utils/leaderboard.util'
-import { summarizeStats, sumStatTotals } from '@/utils/stats.util'
 
-import type { DuoSummary } from '@/features/duos/types'
-import type { Match } from '@/features/matches/types'
-import type { KillRecord, TogetherStats } from '@/features/matches/utils/match-insights.util'
+import type { StatsPeriod } from '@/constants/period.constants'
+import type { Formation, FormationSize } from '@/features/formations/types'
+import type { GroupGame } from '@/features/matches/types'
 import type { Player } from '@/features/players/types'
-import type { LeaderboardEntry } from '@/features/players/utils/leaderboard.util'
-import type { StatSummary } from '@/types/stats.types'
+import type { GroupSummary } from '@/features/players/utils/group-summary.util'
+import type { WeeklyHighlights } from '@/features/players/utils/highlights.util'
+import type { LeaderboardEntry, LeaderboardSort } from '@/features/players/utils/leaderboard.util'
 
-// Enough history to compute "last 5" for every friend and the group highlights.
-const INSIGHTS_MATCH_LIMIT = 100
-const HOME_MATCH_CARDS = 6
+const HOME_MATCH_CARDS = 5
+const HIGHLIGHT_DAYS = 7
 
 export interface GroupDashboard {
   isLoading: boolean
   error: Error | null
+  players: Player[]
   playersById: ReadonlyMap<string, Player>
+  minRankedGames: number
   leaderboard: LeaderboardEntry[]
-  groupStats: StatSummary
-  formByPlayerId: ReadonlyMap<string, boolean[]>
-  recentMatches: Match[]
-  together: TogetherStats
-  maxKills: KillRecord | undefined
-  bestDuo: DuoSummary | undefined
+  summary: GroupSummary
+  bestFormations: { size: FormationSize; formation: Formation | undefined }[]
+  recentGroupGames: GroupGame[]
+  highlights: WeeklyHighlights
 }
 
-/** Combines every query the home page needs and derives its numbers for a queue filter. */
-export function useGroupDashboard(queueGroup: QueueGroup): GroupDashboard {
+/** Everything the home page shows for a period, derived from the participations. */
+export function useGroupDashboard(period: StatsPeriod, sortBy: LeaderboardSort): GroupDashboard {
   const players = usePlayers()
-  const queueStats = usePlayerQueueStats()
-  const ranks = useCurrentRanks()
-  const championStats = useChampionStats()
-  const duoStats = useDuoStats()
-  const matches = useRecentMatches(undefined, INSIGHTS_MATCH_LIMIT)
+  const participations = useFriendParticipations(getPeriodStart(period))
+  const lastWeek = useFriendParticipations(getDaysAgoStart(HIGHLIGHT_DAYS))
 
-  const queries = [players, queueStats, ranks, championStats, duoStats, matches]
+  const queries = [players, participations, lastWeek]
   const isLoading = queries.some((query) => query.isLoading)
   const error = queries.find((query) => query.error)?.error ?? null
+  const minRankedGames = MIN_RANKED_GAMES[period]
 
   const derived = useMemo(() => {
-    const filteredMatches = (matches.data ?? []).filter((match) =>
-      isQueueInGroup(match.queueId, queueGroup),
-    )
     const playerList = players.data ?? []
-    const filteredStats = (queueStats.data ?? []).filter((row) =>
-      isQueueInGroup(row.queueId, queueGroup),
-    )
-    const duos = summarizeDuos(duoStats.data ?? [], queueGroup)
-
+    const rows = participations.data ?? []
+    const groupGames = toGroupGames(rows)
+    const formations = buildFormations(groupGames)
     return {
+      players: playerList,
       playersById: new Map(playerList.map((player) => [player.id, player])),
       leaderboard: buildLeaderboard({
         players: playerList,
-        queueStats: queueStats.data ?? [],
-        ranks: ranks.data ?? [],
-        championStats: championStats.data ?? [],
-        queueGroup,
+        participations: rows,
+        sortBy,
+        minGames: minRankedGames,
       }),
-      groupStats: summarizeStats(sumStatTotals(filteredStats)),
-      formByPlayerId: new Map(
-        playerList.map((player) => [player.id, getRecentForm(filteredMatches, player.id)]),
-      ),
-      recentMatches: filteredMatches.slice(0, HOME_MATCH_CARDS),
-      together: getTogetherStats(filteredMatches),
-      maxKills: getMaxKillsRecord(filteredMatches),
-      bestDuo: duos
-        .filter((duo) => duo.games >= 3)
-        .sort((first, second) => second.winRate - first.winRate)[0],
+      summary: summarizeGroup(groupGames),
+      bestFormations: FORMATION_SIZES.map((size) => ({
+        size,
+        formation: getBestFormation(formations, size),
+      })),
+      recentGroupGames: groupGames
+        .filter((game) => game.members.length >= 2)
+        .slice(0, HOME_MATCH_CARDS),
+      highlights: getHighlights(lastWeek.data ?? []),
     }
-  }, [
-    players.data,
-    queueStats.data,
-    ranks.data,
-    championStats.data,
-    duoStats.data,
-    matches.data,
-    queueGroup,
-  ])
+  }, [players.data, participations.data, lastWeek.data, sortBy, minRankedGames])
 
-  return { isLoading, error, ...derived }
+  return { isLoading, error, minRankedGames, ...derived }
 }
-
-export { QueueGroup }

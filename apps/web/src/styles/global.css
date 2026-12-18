@@ -72,7 +72,7 @@ button {
   width: 100%;
   max-width: var(--container-max);
   margin: 0 auto;
-  padding: 0 var(--gutter);
+  padding-inline: var(--gutter);
 }
 
 @media (max-width: 640px) {
@@ -165,7 +165,8 @@ button {
   border-collapse: collapse;
 }
 
-.data-table th {
+/* Column headers only: row headers (th scope=row) keep the body style. */
+.data-table thead th {
   padding: 10px var(--space-3);
   text-align: left;
   font: var(--text-label);
@@ -203,4 +204,113 @@ button {
 
 .data-table .align-end {
   text-align: right;
+}
+
+/* ---------- Page and card building blocks ---------- */
+
+.page-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.page-hero h1 {
+  margin-top: var(--space-1);
+}
+
+.page-subtitle {
+  margin-top: var(--space-2);
+  font: var(--text-body-lg);
+  color: var(--color-text-muted);
+}
+
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.card-subtitle {
+  margin-top: var(--space-1);
+  font: var(--text-small);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.card-body {
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.clip {
+  overflow: hidden;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.caption {
+  font: var(--text-caption);
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.column-main {
+  display: flex;
+  flex: 999 1 600px;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.column-side {
+  display: flex;
+  flex: 1 1 340px;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+
+.win-text {
+  color: var(--color-win-text);
+}
+
+.loss-text {
+  color: var(--color-loss-text);
+}
+
+.gold-text {
+  color: var(--color-gold);
+}
+
+@media (max-width: 640px) {
+  .page-hero h1 {
+    font: var(--text-display-lg);
+  }
+
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

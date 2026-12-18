@@ -1,9 +1,16 @@
 /**
- * Deterministic fictional data shaped like the Supabase tables/views, so the site can run
- * (dev:mock, Playwright) without a real project. All players and matches are invented.
+ * Deterministic fictional data shaped like the Supabase tables and the `friend_participations`
+ * view, so the site can run (dev:mock, Playwright) without a real project. Every player, match
+ * and augment name here is invented. Dates are relative to "now" so every period has data.
  */
 
 type Row = Record<string, unknown>
+
+const ARAM_MAYHEM_QUEUE_ID = 2400
+const OTHER_QUEUE_ID = 450
+const MATCH_COUNT = 170
+const HISTORY_DAYS = 110
+const AUGMENTS_PER_PLAYER = 4
 
 interface MockParticipant extends Row {
   player_id: string | null
@@ -15,7 +22,6 @@ interface MockParticipant extends Row {
   champion_name: string
   champion_level: number
   team_id: number
-  team_position: string
   is_win: boolean
   kills: number
   deaths: number
@@ -24,20 +30,27 @@ interface MockParticipant extends Row {
   neutral_minions_killed: number
   gold_earned: number
   total_damage_dealt_to_champions: number
-  vision_score: number
+  pentakills: number
   item_ids: number[]
-  summoner_spell_ids: number[]
+  augment_ids: number[]
+}
+
+interface MockTeam extends Row {
+  team_id: number
+  is_win: boolean
+  tower_kills: number
 }
 
 export interface MockMatch extends Row {
   id: string
   riot_match_id: string
   queue_id: number
-  game_mode: string
+  game_version: string
   game_start_at: string
   game_duration_seconds: number
   is_remake: boolean
   match_participants: MockParticipant[]
+  match_teams: MockTeam[]
 }
 
 const FRIENDS = [
@@ -47,9 +60,7 @@ const FRIENDS = [
     tag_line: 'BR1',
     profile_icon_id: 588,
     summoner_level: 412,
-    tier: 'DIAMOND',
-    rank: 'II',
-    mains: ['Ahri', 'Sylas', 'Ezreal'],
+    skill: 0.08,
   },
   {
     id: 'p-maresia',
@@ -57,9 +68,7 @@ const FRIENDS = [
     tag_line: 'TOON',
     profile_icon_id: 4901,
     summoner_level: 356,
-    tier: 'EMERALD',
-    rank: 'I',
-    mains: ['Thresh', 'Nautilus', 'Leona'],
+    skill: 0.06,
   },
   {
     id: 'p-bolinha',
@@ -67,9 +76,7 @@ const FRIENDS = [
     tag_line: 'BR1',
     profile_icon_id: 5367,
     summoner_level: 298,
-    tier: 'EMERALD',
-    rank: 'III',
-    mains: ['Jinx', 'Kaisa', 'Caitlyn'],
+    skill: 0.02,
   },
   {
     id: 'p-lumi',
@@ -77,9 +84,7 @@ const FRIENDS = [
     tag_line: 'BR1',
     profile_icon_id: 29,
     summoner_level: 221,
-    tier: 'PLATINUM',
-    rank: 'I',
-    mains: ['Lux', 'Syndra', 'Ahri'],
+    skill: 0.04,
   },
   {
     id: 'p-zeca',
@@ -87,9 +92,7 @@ const FRIENDS = [
     tag_line: '777',
     profile_icon_id: 1393,
     summoner_level: 507,
-    tier: 'PLATINUM',
-    rank: 'III',
-    mains: ['Yasuo', 'Yone', 'LeeSin'],
+    skill: -0.02,
   },
   {
     id: 'p-tchola',
@@ -97,266 +100,245 @@ const FRIENDS = [
     tag_line: 'BR1',
     profile_icon_id: 3505,
     summoner_level: 189,
-    tier: 'GOLD',
-    rank: 'II',
-    mains: ['Malphite', 'Garen', 'Darius'],
+    skill: -0.05,
   },
 ] as const
 
-const RANDOM_CHAMPIONS = [
-  'Garen',
-  'LeeSin',
-  'Darius',
-  'Vi',
-  'Syndra',
-  'Caitlyn',
-  'Leona',
-  'Thresh',
-  'Ahri',
-  'Jinx',
-  'Yasuo',
-  'Lux',
-]
-const POSITIONS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
-const ITEMS = [
-  3089, 3020, 6672, 3006, 3031, 3071, 3157, 3135, 6653, 3165, 3111, 3047, 3742, 3065, 3153,
-]
-const QUEUES = [420, 420, 420, 440, 440, 400, 450]
-const MATCH_COUNT = 48
-const NOW = Date.parse('2026-11-29T15:00:00.000Z')
+// Data Dragon ids (used to build image URLs), so they must match real champion ids.
+const CHAMPIONS = [
+  { id: 81, name: 'Ezreal' },
+  { id: 222, name: 'Jinx' },
+  { id: 37, name: 'Sona' },
+  { id: 777, name: 'Yone' },
+  { id: 63, name: 'Brand' },
+  { id: 99, name: 'Lux' },
+  { id: 14, name: 'Sion' },
+  { id: 45, name: 'Veigar' },
+  { id: 21, name: 'MissFortune' },
+  { id: 201, name: 'Braum' },
+  { id: 103, name: 'Ahri' },
+  { id: 101, name: 'Xerath' },
+  { id: 10, name: 'Kayle' },
+  { id: 157, name: 'Yasuo' },
+  { id: 54, name: 'Malphite' },
+  { id: 86, name: 'Garen' },
+] as const
 
-/** Mulberry32 — tiny seeded PRNG so every run produces the same data. */
+const ITEMS = [3089, 3020, 3157, 6655, 3135, 3165, 3031, 3006, 3087, 3046, 6672, 3071, 3075, 3065]
+
+const SILVER_AUGMENTS = Array.from({ length: 10 }, (_, index) => 1_001 + index)
+const GOLD_AUGMENTS = Array.from({ length: 10 }, (_, index) => 2_001 + index)
+const PRISMATIC_AUGMENTS = Array.from({ length: 6 }, (_, index) => 3_001 + index)
+
+/** Small deterministic PRNG (mulberry32) so every run produces the same data. */
 function createRandom(seed: number): () => number {
   let state = seed
   return () => {
     state = (state + 0x6d2b79f5) | 0
     let value = Math.imul(state ^ (state >>> 15), 1 | state)
     value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296
   }
 }
 
-const random = createRandom(42)
-const randomInt = (min: number, max: number): number => min + Math.floor(random() * (max - min + 1))
-function pick<T>(items: readonly T[]): T {
-  const item = items[Math.floor(random() * items.length)]
-  if (item === undefined) throw new Error('pick() on empty list')
-  return item
+const random = createRandom(20_261_129)
+const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T
+const between = (min: number, max: number): number => Math.floor(min + random() * (max - min + 1))
+
+function shuffle<T>(items: readonly T[]): T[] {
+  const copy = [...items]
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1))
+    ;[copy[index], copy[swap]] = [copy[swap] as T, copy[index] as T]
+  }
+  return copy
 }
 
-function buildParticipant(params: {
+/** Formation sizes weighted like a real group: lots of duos, some full fives. */
+function pickFormationSize(): number {
+  const roll = random()
+  if (roll < 0.22) return 1
+  if (roll < 0.5) return 2
+  if (roll < 0.72) return 3
+  if (roll < 0.86) return 4
+  return 5
+}
+
+/**
+ * Most nights the same core plays together (so formations reach their minimum games);
+ * the rest of the time anyone can show up.
+ */
+const CORE_ORDER = ['p-kaizen', 'p-lumi', 'p-zeca', 'p-bolinha', 'p-maresia', 'p-tchola']
+
+function pickFriends(size: number): (typeof FRIENDS)[number][] {
+  if (random() < 0.6) {
+    return CORE_ORDER.slice(0, size).flatMap((id) => FRIENDS.filter((friend) => friend.id === id))
+  }
+  return shuffle(FRIENDS).slice(0, size)
+}
+
+function pickAugments(): number[] {
+  return Array.from({ length: AUGMENTS_PER_PLAYER }, () => {
+    const roll = random()
+    if (roll < 0.18) return pick(PRISMATIC_AUGMENTS)
+    if (roll < 0.62) return pick(GOLD_AUGMENTS)
+    return pick(SILVER_AUGMENTS)
+  })
+}
+
+interface ParticipantSeed {
   index: number
   teamId: number
   isWin: boolean
   friend: (typeof FRIENDS)[number] | undefined
-}): MockParticipant {
-  const { index, teamId, isWin, friend } = params
-  const champion = friend ? pick(friend.mains) : pick(RANDOM_CHAMPIONS)
-  const items = Array.from({ length: randomInt(4, 6) }, () => pick(ITEMS))
+  champion: (typeof CHAMPIONS)[number]
+  durationMinutes: number
+}
+
+function buildParticipant({
+  index,
+  teamId,
+  isWin,
+  friend,
+  champion,
+  durationMinutes,
+}: ParticipantSeed): MockParticipant {
+  const kills = between(2, 22)
   return {
     player_id: friend?.id ?? null,
-    puuid: friend ? `puuid-${friend.id}` : `puuid-random-${index}-${randomInt(1, 1e6)}`,
+    puuid: friend ? `puuid-${friend.id}` : `puuid-stranger-${index}-${between(1, 9_999_999)}`,
     participant_index: index,
-    riot_id_game_name: friend?.game_name ?? `Invocador${randomInt(100, 999)}`,
+    riot_id_game_name: friend?.game_name ?? `Invocador${between(100, 999)}`,
     riot_id_tag_line: friend?.tag_line ?? 'BR1',
-    champion_id: 100 + RANDOM_CHAMPIONS.indexOf(champion),
-    champion_name: champion,
-    champion_level: randomInt(12, 18),
+    champion_id: champion.id,
+    champion_name: champion.name,
+    champion_level: 18,
     team_id: teamId,
-    team_position: POSITIONS[(index - 1) % 5] ?? '',
     is_win: isWin,
-    kills: randomInt(0, isWin ? 14 : 9),
-    deaths: randomInt(1, isWin ? 6 : 10),
-    assists: randomInt(2, 18),
-    total_minions_killed: randomInt(20, 260),
-    neutral_minions_killed: randomInt(0, 40),
-    gold_earned: randomInt(7_000, 16_000),
-    total_damage_dealt_to_champions: randomInt(5_000, 38_000),
-    vision_score: randomInt(8, 70),
-    item_ids: [...items, 3340],
-    summoner_spell_ids: [4, pick([14, 12, 7, 11])],
+    kills,
+    deaths: between(3, 14),
+    assists: between(8, 40),
+    total_minions_killed: between(20, 80),
+    neutral_minions_killed: 0,
+    gold_earned: between(8_000, 15_000),
+    total_damage_dealt_to_champions: between(1_100, 3_000) * durationMinutes,
+    pentakills: kills > 18 && random() < 0.3 ? 1 : 0,
+    item_ids: shuffle(ITEMS).slice(0, 6),
+    augment_ids: pickAugments(),
   }
 }
 
-function buildMatch(matchIndex: number): MockMatch {
-  const friendCount = randomInt(1, 4)
-  const friendsInMatch = [...FRIENDS].sort(() => random() - 0.5).slice(0, friendCount)
-  const blueWins = random() < 0.56
-  const participants = Array.from({ length: 10 }, (_, slot) => {
-    const teamId = slot < 5 ? 100 : 200
+function buildMatch(matchIndex: number, now: number): MockMatch {
+  // Newest first; the first match is about an hour old.
+  const ageMs = 60 * 60 * 1000 + (matchIndex / MATCH_COUNT) * HISTORY_DAYS * 24 * 60 * 60 * 1000
+  const startAt = new Date(now - ageMs - between(0, 50) * 60 * 1000)
+  const durationSeconds = between(14 * 60, 24 * 60)
+  const friendTeamId = random() < 0.5 ? 100 : 200
+  const friends = pickFriends(pickFormationSize())
+  // ARAM never repeats a champion inside one match.
+  const champions = shuffle(CHAMPIONS).slice(0, 10)
+  const skill = friends.reduce((total, friend) => total + friend.skill, 0) / friends.length
+  const friendsWin = random() < 0.5 + skill + (friends.length - 1) * 0.02
+  const queueId = matchIndex === 7 ? OTHER_QUEUE_ID : ARAM_MAYHEM_QUEUE_ID
+
+  const participants = Array.from({ length: 10 }, (_, index) => {
+    const teamId = index < 5 ? 100 : 200
+    const slot = index % 5
+    const friend = teamId === friendTeamId ? friends[slot] : undefined
     return buildParticipant({
-      index: slot + 1,
+      index: index + 1,
       teamId,
-      isWin: teamId === 100 ? blueWins : !blueWins,
-      friend: slot < friendsInMatch.length ? friendsInMatch[slot] : undefined,
+      isWin: teamId === friendTeamId ? friendsWin : !friendsWin,
+      friend,
+      champion: champions[index] as (typeof CHAMPIONS)[number],
+      durationMinutes: Math.round(durationSeconds / 60),
     })
   })
+
+  const winnerTeamId = friendsWin ? friendTeamId : friendTeamId === 100 ? 200 : 100
   return {
-    id: `match-${matchIndex}`,
-    riot_match_id: `BR1_30519${String(27_746 - matchIndex).padStart(5, '0')}`,
-    queue_id: pick(QUEUES),
-    game_mode: 'CLASSIC',
-    game_start_at: new Date(
-      NOW - matchIndex * 5.5 * 3_600_000 - randomInt(0, 3_000_000),
-    ).toISOString(),
-    game_duration_seconds: randomInt(1_200, 2_300),
+    id: `m-${matchIndex}`,
+    riot_match_id: `BR1_30518${String(11_203 + matchIndex)}`,
+    queue_id: queueId,
+    game_version: '16.24.712.1234',
+    game_start_at: startAt.toISOString(),
+    game_duration_seconds: durationSeconds,
     is_remake: false,
     match_participants: participants,
+    match_teams: [100, 200].map((teamId) => ({
+      team_id: teamId,
+      is_win: teamId === winnerTeamId,
+      tower_kills: teamId === winnerTeamId ? between(3, 5) : between(0, 3),
+    })),
   }
 }
+
+const NOW = Date.now()
 
 export const MOCK_MATCHES: MockMatch[] = Array.from({ length: MATCH_COUNT }, (_, index) =>
-  buildMatch(index),
+  buildMatch(index, NOW),
 )
 
-export const MOCK_PLAYERS: Row[] = FRIENDS.map(
-  ({ id, game_name, tag_line, profile_icon_id, summoner_level }) => ({
-    id,
-    game_name,
-    tag_line,
-    profile_icon_id,
-    summoner_level,
-  }),
-)
+export const MOCK_PLAYERS: Row[] = FRIENDS.map((friend) => {
+  const player: Row = { ...friend }
+  delete player.skill
+  return player
+})
 
-function sumParticipants(rows: { participant: MockParticipant; match: MockMatch }[]): Row {
-  const sum = (
-    getValue: (row: { participant: MockParticipant; match: MockMatch }) => number,
-  ): number => rows.reduce((total, row) => total + getValue(row), 0)
-  return {
-    games: rows.length,
-    wins: rows.filter((row) => row.participant.is_win).length,
-    kills: sum((row) => row.participant.kills),
-    deaths: sum((row) => row.participant.deaths),
-    assists: sum((row) => row.participant.assists),
-    creep_score: sum(
-      (row) => row.participant.total_minions_killed + row.participant.neutral_minions_killed,
-    ),
-    duration_seconds: sum((row) => row.match.game_duration_seconds),
-  }
-}
-
-const friendRows = MOCK_MATCHES.flatMap((match) =>
+/** Same shape and filters as the SQL view (queue 2400, no remakes, friends only). */
+export const MOCK_FRIEND_PARTICIPATIONS: Row[] = MOCK_MATCHES.filter(
+  (match) => match.queue_id === ARAM_MAYHEM_QUEUE_ID && !match.is_remake,
+).flatMap((match) =>
   match.match_participants
     .filter((participant) => participant.player_id !== null)
-    .map((participant) => ({ participant, match })),
+    .map((participant) => ({
+      match_id: match.id,
+      riot_match_id: match.riot_match_id,
+      game_start_at: match.game_start_at,
+      game_duration_seconds: match.game_duration_seconds,
+      player_id: participant.player_id,
+      champion_id: participant.champion_id,
+      champion_name: participant.champion_name,
+      team_id: participant.team_id,
+      is_win: participant.is_win,
+      kills: participant.kills,
+      deaths: participant.deaths,
+      assists: participant.assists,
+      creep_score: participant.total_minions_killed + participant.neutral_minions_killed,
+      gold_earned: participant.gold_earned,
+      damage_to_champions: participant.total_damage_dealt_to_champions,
+      pentakills: participant.pentakills,
+      item_ids: participant.item_ids,
+      augment_ids: participant.augment_ids,
+      teammate_player_ids: match.match_participants
+        .filter(
+          (mate) =>
+            mate.team_id === participant.team_id &&
+            mate.player_id !== null &&
+            mate.player_id !== participant.player_id,
+        )
+        .map((mate) => mate.player_id)
+        .sort(),
+    })),
 )
 
-function groupBy<T>(items: readonly T[], getKey: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>()
-  items.forEach((item) => groups.set(getKey(item), [...(groups.get(getKey(item)) ?? []), item]))
-  return groups
-}
+const RARITY_NAMES = { SILVER: 'prata', GOLD: 'ouro', PRISMATIC: 'prismático' } as const
 
-export const MOCK_QUEUE_STATS: Row[] = [
-  ...groupBy(friendRows, (row) => `${row.participant.player_id}|${row.match.queue_id}`),
-].map(([key, rows]) => {
-  const [playerId, queueId] = key.split('|')
-  return {
-    player_id: playerId,
-    queue_id: Number(queueId),
-    ...sumParticipants(rows),
-    gold_earned: rows.reduce((total, row) => total + row.participant.gold_earned, 0),
-    damage_to_champions: rows.reduce(
-      (total, row) => total + row.participant.total_damage_dealt_to_champions,
-      0,
-    ),
-    vision_score: rows.reduce((total, row) => total + row.participant.vision_score, 0),
-    last_played_at:
-      rows
-        .map((row) => row.match.game_start_at)
-        .sort()
-        .at(-1) ?? null,
-  }
-})
-
-export const MOCK_CHAMPION_STATS: Row[] = [
-  ...groupBy(
-    friendRows,
-    (row) => `${row.participant.player_id}|${row.match.queue_id}|${row.participant.champion_name}`,
-  ),
-].map(([key, rows]) => {
-  const [playerId, queueId, championName] = key.split('|')
-  return {
-    player_id: playerId,
-    queue_id: Number(queueId),
-    champion_id: rows[0]?.participant.champion_id ?? 0,
-    champion_name: championName,
-    ...sumParticipants(rows),
-  }
-})
-
-export const MOCK_DUO_STATS: Row[] = (() => {
-  const pairs = new Map<string, { games: number; wins: number; last: string }>()
-  MOCK_MATCHES.forEach((match) => {
-    const friends = match.match_participants.filter((participant) => participant.player_id !== null)
-    friends.forEach((first) => {
-      friends.forEach((second) => {
-        if (!first.player_id || !second.player_id || first.player_id >= second.player_id) return
-        if (first.team_id !== second.team_id) return
-        const key = `${first.player_id}|${second.player_id}|${match.queue_id}`
-        const current = pairs.get(key) ?? { games: 0, wins: 0, last: '' }
-        pairs.set(key, {
-          games: current.games + 1,
-          wins: current.wins + (first.is_win ? 1 : 0),
-          last: current.last > match.game_start_at ? current.last : match.game_start_at,
-        })
-      })
-    })
-  })
-  return [...pairs].map(([key, value]) => {
-    const [playerId, partnerId, queueId] = key.split('|')
-    return {
-      player_id: playerId,
-      partner_id: partnerId,
-      queue_id: Number(queueId),
-      games: value.games,
-      wins: value.wins,
-      last_played_at: value.last,
-    }
-  })
-})()
-
-const DIVISIONS = ['IV', 'III', 'II', 'I']
-const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND']
-
-/** LP history climbing towards the friend's current rank over 30 days. */
-export const MOCK_RANKED_SNAPSHOTS: Row[] = FRIENDS.flatMap((friend) => {
-  const finalScore = (TIERS.indexOf(friend.tier) * 4 + DIVISIONS.indexOf(friend.rank)) * 100 + 47
-  return ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'].flatMap((queueType, queueIndex) =>
-    Array.from({ length: 20 }, (_, step) => {
-      const score = Math.max(
-        0,
-        finalScore - queueIndex * 130 - (19 - step) * 15 + randomInt(-20, 20),
-      )
-      const division = Math.floor(score / 100)
-      return {
-        player_id: friend.id,
-        queue_type: queueType,
-        tier: TIERS[Math.floor(division / 4)] ?? 'IRON',
-        rank: DIVISIONS[division % 4] ?? 'IV',
-        league_points: score % 100,
-        wins: 40 + step * 2,
-        losses: 35 + step,
-        captured_at: new Date(NOW - (19 - step) * 1.5 * 86_400_000).toISOString(),
-      }
-    }),
-  )
-})
-
-export const MOCK_CURRENT_RANKS: Row[] = [
-  ...groupBy(
-    MOCK_RANKED_SNAPSHOTS,
-    (row) => `${String(row.player_id)}|${String(row.queue_type)}`,
-  ).values(),
-]
-  .map((rows) => rows.at(-1))
-  .filter((row): row is Row => row !== undefined)
+export const MOCK_AUGMENTS: Row[] = [
+  ...SILVER_AUGMENTS.map((id, index) => ({ id, rarity: 'SILVER' as const, index })),
+  ...GOLD_AUGMENTS.map((id, index) => ({ id, rarity: 'GOLD' as const, index })),
+  ...PRISMATIC_AUGMENTS.map((id, index) => ({ id, rarity: 'PRISMATIC' as const, index })),
+].map(({ id, rarity, index }) => ({
+  riot_augment_id: id,
+  name: `Aumento fictício de ${RARITY_NAMES[rarity]} ${index + 1}`,
+  rarity,
+  icon_path: null,
+}))
 
 export const MOCK_SYNC_RUNS: Row[] = [
   {
-    finished_at: new Date(NOW - 40 * 60_000).toISOString(),
+    finished_at: new Date(NOW - 20 * 60 * 1000).toISOString(),
     status: 'SUCCESS',
-    matches_inserted: 7,
+    matches_inserted: 3,
   },
 ]

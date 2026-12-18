@@ -1,21 +1,29 @@
 import { useParams } from 'react-router'
 
 import { Breadcrumbs } from '@/components/shared/Breadcrumbs'
+import { PeriodControl } from '@/components/shared/PeriodControl'
 import { QueryState } from '@/components/ui/QueryState'
-import { ROUTES } from '@/constants/routes.constants'
+import { StatTile } from '@/components/ui/StatTile'
+import { ROUTES, withPeriod } from '@/constants/routes.constants'
+import { AugmentRarityCard } from '@/features/augments/components/AugmentRarityCard'
 import { PlayerChampionsTable } from '@/features/champions/components/PlayerChampionsTable'
+import { PartnersCard } from '@/features/formations/components/PartnersCard'
+import { MIN_PARTNER_GAMES } from '@/features/formations/utils/formations.util'
 import { MatchHistory } from '@/features/matches/components/MatchHistory'
 import { PlayerHeader } from '@/features/players/components/PlayerHeader'
-import { RankCards } from '@/features/players/components/RankCards'
-import { RankHistoryChart } from '@/features/players/components/RankHistoryChart'
+import { WeeklyResultsChart } from '@/features/players/components/WeeklyResultsChart'
 import { usePlayerProfile } from '@/features/players/hooks/usePlayerProfile'
+import { getPlayerName } from '@/features/players/utils/player-names.util'
+import { usePeriod } from '@/hooks/usePeriod'
 import NotFoundPage from '@/pages/NotFoundPage'
+import { formatDecimal, formatInteger, formatPercent } from '@/utils/format.util'
 
-import styles from './PlayerPage.module.css'
+import type { PlayerProfile } from '@/features/players/hooks/usePlayerProfile'
 
 export default function PlayerPage(): React.JSX.Element {
   const { riotIdSlug } = useParams()
-  const profile = usePlayerProfile(riotIdSlug)
+  const [period, setPeriod] = usePeriod()
+  const profile = usePlayerProfile(riotIdSlug, period)
   const { player } = profile
 
   if (!profile.isLoading && !profile.error && !player) return <NotFoundPage />
@@ -30,30 +38,88 @@ export default function PlayerPage(): React.JSX.Element {
         <>
           <Breadcrumbs
             items={[
-              { label: 'Grupo', to: ROUTES.home },
+              { label: 'Grupo', to: withPeriod(ROUTES.home, period) },
               { label: `${player.gameName}#${player.tagLine}` },
             ]}
           />
-          <PlayerHeader
-            player={player}
-            tier={profile.ranks.find((rank) => rank.queueType === 'RANKED_SOLO_5x5')?.tier}
-            lastPlayedAt={profile.lastPlayedAt}
-            mainChampionName={profile.mainChampionName}
-          />
-          <div className={styles.columns}>
-            <div className={styles.main}>
-              <RankCards ranks={profile.ranks} />
-              <RankHistoryChart history={profile.rankHistory} />
+          <section
+            aria-labelledby="h-player"
+            className="page-hero"
+            style={{ alignItems: 'center' }}
+          >
+            <PlayerHeader
+              player={player}
+              rankPosition={profile.rankPosition}
+              lastPlayedAt={profile.participations[0]?.gameStartAt}
+            />
+            <PeriodControl value={period} onChange={setPeriod} />
+          </section>
+
+          <ProfileTiles profile={profile} />
+
+          <div className="columns">
+            <div className="column-main">
+              <WeeklyResultsChart weeks={profile.weeklyResults} />
+              <AugmentRarityCard summary={profile.augmentSummary} />
             </div>
-            <PlayerChampionsTable rows={profile.championStats} />
+            <div className="column-side">
+              <PlayerChampionsTable champions={profile.champions} />
+              <PartnersCard
+                playerName={player.gameName}
+                partners={profile.partners}
+                playersById={profile.playersById}
+                formationsPath={withPeriod(ROUTES.formations, period)}
+              />
+            </div>
           </div>
+
           <MatchHistory
-            matches={profile.matches}
-            player={player}
+            participations={profile.participations}
             playersById={profile.playersById}
+            augmentsById={profile.augmentsById}
           />
         </>
       )}
     </QueryState>
+  )
+}
+
+function ProfileTiles({ profile }: { profile: PlayerProfile }): React.JSX.Element {
+  const { stats, damageRanking, partners, playersById } = profile
+  const bestPartner = partners.find((partner) => partner.hasEnoughGames)
+  const leader = damageRanking?.leader
+
+  return (
+    <section aria-label="Resumo do jogador" className="tile-grid">
+      <StatTile
+        label="Taxa de vitória"
+        value={formatPercent(stats.winRate)}
+        valueColor="var(--color-gold)"
+        hint={`${stats.wins}V ${stats.losses}D · ${stats.games} partidas`}
+      />
+      <StatTile
+        label="KDA"
+        value={formatDecimal(stats.kda)}
+        hint={`${formatDecimal(stats.averageKills)} / ${formatDecimal(stats.averageDeaths)} / ${formatDecimal(stats.averageAssists)} por partida`}
+      />
+      <StatTile
+        label="Dano por minuto"
+        value={formatInteger(stats.damagePerMinute)}
+        hint={
+          damageRanking
+            ? `${damageRanking.position}º do grupo${leader ? ` · ${damageRanking.position === 1 ? 'depois' : 'líder'}: ${leader.player.gameName} ${formatInteger(leader.stats.damagePerMinute)}` : ''}`
+            : 'Sem partidas no período'
+        }
+      />
+      <StatTile
+        label="Melhor parceiro"
+        value={bestPartner ? formatPercent(bestPartner.formation.winRate) : '—'}
+        hint={
+          bestPartner
+            ? `com ${getPlayerName(playersById, bestPartner.partnerId)} · ${bestPartner.formation.games} jogos juntos`
+            : `nenhum amigo com ${MIN_PARTNER_GAMES}+ jogos juntos`
+        }
+      />
+    </section>
   )
 }

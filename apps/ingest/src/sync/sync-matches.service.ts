@@ -1,3 +1,5 @@
+import { ARAM_MAYHEM_QUEUE_ID } from '@toon/shared'
+
 import { mapMatch } from '@ingest/mappers/match.mapper'
 import { toErrorMessage } from '@ingest/sync/sync.types'
 
@@ -30,7 +32,8 @@ const SYNC_OVERLAP_SECONDS = 60 * 60
 const SECONDS_PER_DAY = 24 * 60 * 60
 
 /**
- * Fetches every new match of the tracked players. Matches shared by several friends are fetched
+ * Fetches every new ARAM: Mayhem match of the tracked players (the only mode the dashboard
+ * covers; filtering by queue on match-v5 also saves most of the Riot API budget). Matches shared by several friends are fetched
  * once. `last_synced_at` only advances when the whole run succeeded, so failures are retried.
  */
 export async function syncMatches(
@@ -104,6 +107,7 @@ async function listPlayerMatchIds(
   while (matchIds.length < settings.maxMatchesPerPlayer) {
     const count = Math.min(MATCH_IDS_PAGE_SIZE, settings.maxMatchesPerPlayer - matchIds.length)
     const page = await deps.riotApi.getMatchIds(player.platform, player.puuid, {
+      queue: ARAM_MAYHEM_QUEUE_ID,
       startTime,
       start: matchIds.length,
       count,

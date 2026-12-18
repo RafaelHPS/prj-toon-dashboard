@@ -1,18 +1,15 @@
 /**
  * Minimal PostgREST stand-in for local demos and E2E tests (`npm run dev:mock`).
- * Supports exactly the filters the web app sends: eq, not.is.null on embeds, the `focus`
- * alias filter, order (pre-sorted), limit and single-object responses.
+ * Supports exactly what the web app sends: eq, gte, not.is.null, order (data is pre-sorted
+ * newest first), offset/limit pagination and single-object responses.
  */
 import { createServer } from 'node:http'
 
 import {
-  MOCK_CHAMPION_STATS,
-  MOCK_CURRENT_RANKS,
-  MOCK_DUO_STATS,
+  MOCK_AUGMENTS,
+  MOCK_FRIEND_PARTICIPATIONS,
   MOCK_MATCHES,
   MOCK_PLAYERS,
-  MOCK_QUEUE_STATS,
-  MOCK_RANKED_SNAPSHOTS,
   MOCK_SYNC_RUNS,
 } from './mock-data'
 
@@ -26,11 +23,8 @@ const RESERVED_PARAMS = new Set(['select', 'order', 'limit', 'offset'])
 
 const RESOURCES: Record<string, Row[]> = {
   players: MOCK_PLAYERS,
-  player_queue_stats: MOCK_QUEUE_STATS,
-  player_champion_stats: MOCK_CHAMPION_STATS,
-  duo_stats: MOCK_DUO_STATS,
-  player_current_ranks: MOCK_CURRENT_RANKS,
-  ranked_snapshots: MOCK_RANKED_SNAPSHOTS,
+  augments: MOCK_AUGMENTS,
+  friend_participations: MOCK_FRIEND_PARTICIPATIONS,
   sync_runs: MOCK_SYNC_RUNS,
   matches: MOCK_MATCHES,
 }
@@ -43,22 +37,8 @@ const CORS_HEADERS = {
 }
 
 function filterMatches(matches: MockMatch[], params: URLSearchParams): Row[] {
-  const focusPlayerId = params.get('focus.player_id')?.replace(/^eq\./, '')
   const riotMatchId = params.get('riot_match_id')?.replace(/^eq\./, '')
-  const onlyFriends = params.get('match_participants.player_id') === 'not.is.null'
-
-  return matches
-    .filter((match) => !riotMatchId || match.riot_match_id === riotMatchId)
-    .filter(
-      (match) =>
-        !focusPlayerId || match.match_participants.some((p) => p.player_id === focusPlayerId),
-    )
-    .map((match) => ({
-      ...match,
-      match_participants: onlyFriends
-        ? match.match_participants.filter((participant) => participant.player_id !== null)
-        : match.match_participants,
-    }))
+  return matches.filter((match) => !riotMatchId || match.riot_match_id === riotMatchId)
 }
 
 function filterRows(rows: Row[], params: URLSearchParams): Row[] {
@@ -67,6 +47,7 @@ function filterRows(rows: Row[], params: URLSearchParams): Row[] {
       if (RESERVED_PARAMS.has(key) || key.includes('.')) return true
       if (value === 'not.is.null') return row[key] !== null && row[key] !== undefined
       if (value.startsWith('eq.')) return String(row[key]) === value.slice(3)
+      if (value.startsWith('gte.')) return String(row[key]) >= value.slice(4)
       return true
     }),
   )
@@ -91,8 +72,9 @@ function handleRequest(request: IncomingMessage, response: ServerResponse): void
     resource === 'matches'
       ? filterMatches(MOCK_MATCHES, url.searchParams)
       : filterRows(rows, url.searchParams)
+  const offset = Number(url.searchParams.get('offset') ?? 0)
   const limit = Number(url.searchParams.get('limit') ?? filtered.length)
-  const limited = filtered.slice(0, limit)
+  const limited = filtered.slice(offset, offset + limit)
   const wantsObject = (request.headers.accept ?? '').includes('vnd.pgrst.object')
   const body = wantsObject ? (limited[0] ?? null) : limited
 

@@ -34,6 +34,7 @@ describe('RiotApiClient', () => {
     const { client, fetchFn } = createClient([jsonResponse(['BR1_1', 'BR1_2'])])
 
     const matchIds = await client.getMatchIds('br1', 'puuid-1', {
+      queue: 2400,
       start: 0,
       count: 2,
       startTime: 10,
@@ -42,15 +43,17 @@ describe('RiotApiClient', () => {
     expect(matchIds).toEqual(['BR1_1', 'BR1_2'])
     const [url, init] = fetchFn.mock.calls[0]!
     expect(url).toBe(
-      'https://americas.api.riotgames.com/lol/match/v5/matches/by-puuid/puuid-1/ids?start=0&count=2&startTime=10',
+      'https://americas.api.riotgames.com/lol/match/v5/matches/by-puuid/puuid-1/ids?start=0&count=2&queue=2400&startTime=10',
     )
     expect(init?.headers).toEqual({ 'X-Riot-Token': 'RGAPI-test' })
   })
 
-  it('routes league-v4 to the platform host', async () => {
-    const { client, fetchFn } = createClient([jsonResponse([])])
-    await client.getLeagueEntriesByPuuid('BR1', 'puuid-1')
-    expect(fetchFn.mock.calls[0]![0]).toMatch(/^https:\/\/br1\.api\.riotgames\.com\/lol\/league/)
+  it('routes summoner-v4 to the platform host', async () => {
+    const { client, fetchFn } = createClient([
+      jsonResponse({ profileIconId: 1, summonerLevel: 30 }),
+    ])
+    await client.getSummonerByPuuid('BR1', 'puuid-1')
+    expect(fetchFn.mock.calls[0]![0]).toMatch(/^https:\/\/br1\.api\.riotgames\.com\/lol\/summoner/)
   })
 
   it('retries 429 honoring Retry-After', async () => {
